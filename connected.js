@@ -1,0 +1,89 @@
+import * as db from './supabase-client.js';
+import {ownerArea,planLabel} from './owner-ui.js';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront} from './experience.js';
+export function openInvite(host,notice){
+ host.innerHTML='<div class="eyebrow">INVITATION</div><h1>Activer votre accès</h1><section class="panel"><form><label>Nouveau mot de passe<input type="password" minlength="8" required></label><button>Activer</button></form></section>';
+ host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();try{await db.setPassword(host.querySelector('input').value);db.logout();notice('Accès activé. Connectez-vous.');await openConnected(host,notice);}catch(err){notice(err.message);}};
+}
+export async function openConnected(host,notice){
+ clearInterval(openConnected.timer);
+ host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
+ host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.login(f.get('email'),f.get('password'));await dashboard();}catch(err){notice(err.message);}};
+ async function dashboard(tab='overview',chosen=''){
+  const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
+  const items=operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette']];
+  if(!items.some(x=>x[0]===tab))tab='overview';
+  const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
+  clearInterval(openConnected.timer);
+  if(!operator&&chosen){
+   openConnected.timer=setInterval(async()=>{
+    try{const current=await db.listTenants();if(!current.some(t=>t.id===chosen&&t.status==='active')){
+     if(!host.querySelector('#leave'))host.innerHTML='<section class="panel"><h2>Accès suspendu</h2><p>Contacte le propriétaire de la plateforme.</p><button id="leave">Retour à la connexion</button></section>';
+     host.querySelector('#leave').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
+    }else if(host.querySelector('#leave')){await dashboard('overview',chosen);}
+    }catch{/* Keep the current view during a temporary network outage. */}
+   },15000);
+  }
+  host.innerHTML='<div class="eyebrow">ESPACE CONNECTÉ</div><h1>'+(operator?'Portail éditeur':'Tableau de bord')+'</h1><p class="lead">Votre espace de gestion sécurisé.</p>'+tabs(items,tab)+
+   (operator?'': '<label class="tenant-select">Entreprise<select id="spaces">'+tenants.map(t=>'<option value="'+e(t.id)+'" '+(t.id===chosen?'selected':'')+'>'+e(t.name)+'</option>').join('')+'</select></label>')+
+   '<div id="connected-area"></div><button id="logout" class="secondary">Déconnexion</button>';
+  host.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>void dashboard(b.dataset.tab,chosen).catch(err=>notice(err.message)));
+  host.querySelector('#spaces')?.addEventListener('change',ev=>void dashboard(tab,ev.target.value).catch(err=>notice(err.message)));
+  host.querySelector('#logout').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
+  const area=host.querySelector('#connected-area');
+  if(operator){
+   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Payé</small><strong>'+euros(tenants.filter(t=>t.paid).reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
+   if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,()=>dashboard(tab,chosen),notice);return;}
+   else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" type="email" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
+   area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
+   area.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const t=tenants.find(t=>t.id===b.dataset.id);try{await db.rpc('platform_update_tenant',{p_id:t.id,p_status:b.dataset.action==='status'?(t.status==='active'?'suspended':'active'):t.status,p_shop:b.dataset.action==='shop'?!t.shop_enabled:t.shop_enabled,p_paid:b.dataset.action==='paid'?!t.paid:t.paid});await dashboard(tab);notice('Modifications enregistrées.');}catch(err){notice(err.message);}});
+   return;
+  }
+  if(!tenant){area.textContent='Aucun espace actif.';return;}
+  host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
+  if(['orders','tours','drivers'].includes(tab)){
+   const records=await db.listOperations(chosen);
+   if(!area.isConnected)return;
+   const kind={orders:'order',tours:'tour',drivers:'driver'}[tab],titles={order:'Commande',tour:'Tournée',driver:'Livreur'};
+   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+records.filter(r=>r.kind===kind).map(r=>'<div class="record"><strong>'+e(r.name)+'</strong><span>'+e(r.status)+'</span></div>').join('')+'</section>'+
+    '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
+    (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+   area.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));try{await db.rpc('platform_add_operation',{p_tenant:chosen,p_kind:kind,p_data:f});await dashboard(tab,chosen);notice('Enregistré.');}catch(err){notice(err.message);}};
+   return;
+  }
+  const [products,sales]=await Promise.all([db.listProducts(chosen),db.listSales(chosen)]);
+  if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Produits</small><strong>'+products.length+'</strong></article><article class="metric"><small>Ventes</small><strong>'+sales.length+'</strong></article><article class="metric"><small>Chiffre des ventes</small><strong>'+euros(sales.reduce((n,s)=>n+Number(s.amount_cents),0))+'</strong></article></div>';return;}
+  if(tab==='design'){
+   if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
+   area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
+   const form=area.querySelector('form'),root=area.querySelector('#visual-editor');
+   const {mountEditor}=await import('./visual-editor.js');
+   mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
+    try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
+    catch(err){notice(err.message);throw err;}
+   }});
+   form.onsubmit=ev=>ev.preventDefault();
+   form.oninput=()=>root.dispatchEvent(new CustomEvent('theme-change',{detail:readSettings(form)}));
+ root.addEventListener('theme-restore',ev=>{
+  const data=ev.detail;
+  for(const field of form.elements){
+   if(!field.name)continue;
+   const link=field.name.match(/^(navigation|footerLinks)-(label|url)-(\d+)$/);
+   if(link)field.value=data[link[1]]?.[Number(link[3])]?.[link[2]]||'';
+   else if(field.name.startsWith('image:'))field.value=data.productImages?.[field.name.slice(6)]||'';
+   else if(field.type==='checkbox')field.checked=Boolean(data[field.name]);
+   else if(Object.hasOwn(data,field.name))field.value=data[field.name];
+  }
+ });
+   form.querySelector('#reset-settings').onclick=()=>{form.reset();form.dispatchEvent(new Event('input'));};
+   return;
+  }
+  area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix (€)<input name="price" type="number" min="0" step=".01" required></label><button>Ajouter</button></form></section>'+
+   '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
+   '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
+  area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
+  area.querySelector('#sellP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_record_sale',{p_tenant:chosen,p_product:f.get('product'),p_qty:Number(f.get('qty'))});await dashboard(tab,chosen);notice('Vente enregistrée.');}catch(err){notice(err.message);}});
+  area.querySelector('#importP')?.addEventListener('submit',async ev=>{ev.preventDefault();try{const rows=JSON.parse(new FormData(ev.target).get('rows'));await db.rpc('platform_import_products',{p_tenant:chosen,p_rows:rows});await dashboard(tab,chosen);notice('Import terminé.');}catch(err){notice(err.message);}});
+ }
+ // The login form invokes dashboard after authentication.
+}
