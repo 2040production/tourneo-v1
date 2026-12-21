@@ -8,6 +8,7 @@ async function request(path,body,authenticated=true){
  const headers={apikey:config.key,'Content-Type':'application/json'};
  if(authenticated&&session)headers.Authorization='Bearer '+session.access_token;
  const r=await fetch(config.url.replace(/\/$/,'')+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:JSON.stringify(body)});
+ if(r.status===204)return null;
  const data=await r.json();
  if(!r.ok){
   const messages={

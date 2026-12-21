@@ -45,10 +45,37 @@ export async function openConnected(host,notice){
    const records=await db.listOperations(chosen);
    if(!area.isConnected)return;
    const kind={orders:'order',tours:'tour',drivers:'driver'}[tab],titles={order:'Commande',tour:'Tournée',driver:'Livreur'};
-   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+records.filter(r=>r.kind===kind).map(r=>'<div class="record"><strong>'+e(r.name)+'</strong><span>'+e(r.status)+'</span></div>').join('')+'</section>'+
+   const tours=records.filter(r=>r.kind==='tour'&&r.status==='active');
+   const driver=t=>records.find(d=>d.kind==='driver'&&d.id===t.data.driver)?.name||'Livreur indisponible';
+   const entries=records.filter(r=>r.kind===kind);
+   const rows=entries.map(r=>{
+    const title='<strong>'+e(r.name)+'</strong>';
+    if(kind==='tour'){
+     const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id);
+     return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+'</li>').join('')+'</ul>'+(list.length?'':'<p>Aucune commande affectée</p>')+'</article>';
+    }
+    if(kind==='driver')return '<div class="record">'+title+'</div>';
+    const options=tours.map(t=>'<option value="'+e(t.id)+'" '+(t.id===r.tour_id?'selected':'')+'>'+e(t.name)+' · '+e(driver(t))+'</option>').join('');
+    return '<article>'+title+'<p>'+e(r.data.address)+'</p><form data-dispatch="'+e(r.id)+'"><label>Tournée<select><option value="">Non affectée</option>'+options+'</select></label><button disabled>Enregistrer l’affectation</button></form></article>';
+   }).join('');
+   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
-   area.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));try{await db.rpc('platform_add_operation',{p_tenant:chosen,p_kind:kind,p_data:f});await dashboard(tab,chosen);notice('Enregistré.');}catch(err){notice(err.message);}};
+   area.querySelectorAll('[data-dispatch]').forEach(form=>{
+    const order=entries.find(o=>o.id===form.dataset.dispatch);
+    const select=form.querySelector('select'),button=form.querySelector('button');
+    select.onchange=()=>{button.disabled=select.value===(order.tour_id||'');};
+    form.onsubmit=async ev=>{
+     ev.preventDefault();
+     if(button.disabled)return;
+     button.disabled=select.disabled=true;
+     try{
+      await db.rpc('platform_dispatch',{p_tenant:chosen,p_order:order.id,p_previous:order.tour_id||null,p_tour:select.value||null});
+      if(area.isConnected){await dashboard(tab,chosen);notice('Affectation enregistrée.');}
+     }catch(err){notice(err.message);select.disabled=false;select.onchange();}
+    };
+   });
+   area.querySelector('#operation').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));try{await db.rpc('platform_add_operation',{p_tenant:chosen,p_kind:kind,p_data:f});await dashboard(tab,chosen);notice('Enregistré.');}catch(err){notice(err.message);}};
    return;
   }
   const [products,sales]=await Promise.all([db.listProducts(chosen),db.listSales(chosen)]);
