@@ -51,16 +51,35 @@ export async function openConnected(host,notice){
    const rows=entries.map(r=>{
     const title='<strong>'+e(r.name)+'</strong>';
     if(kind==='tour'){
-     const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id);
-     return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+'</li>').join('')+'</ul>'+(list.length?'':'<p>Aucune commande affectée</p>')+'</article>';
+     const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled');
+     return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+(o.status==='in_delivery'?' · En livraison':' · En attente')+'</li>').join('')+'</ul>'+(list.length?'':'<p>Aucune commande affectée</p>')+'</article>';
     }
     if(kind==='driver')return '<div class="record">'+title+'</div>';
+    const info=title+'<p>'+e(r.data.address)+'</p>';
+    if(r.status==='cancelled')return '<article>'+info+'<p>Annulée · '+e(r.cancel_reason)+'</p></article>';
+    const action=(key,label)=>'<button type="button" data-order="'+e(r.id)+'" data-step="'+key+'">'+label+'</button>';
+    const cancel=action('cancel','Annuler la commande');
+    if(r.status==='in_delivery')return '<article>'+info+'<p>En livraison</p>'+action('return','Remettre en attente')+cancel+'</article>';
+    const next=!r.approved_at?action('approve','Enregistrer l’accord du client'):r.tour_id?action('start','Démarrer la livraison'):'';
     const options=tours.map(t=>'<option value="'+e(t.id)+'" '+(t.id===r.tour_id?'selected':'')+'>'+e(t.name)+' · '+e(driver(t))+'</option>').join('');
-    return '<article>'+title+'<p>'+e(r.data.address)+'</p><form data-dispatch="'+e(r.id)+'"><label>Tournée<select><option value="">Non affectée</option>'+options+'</select></label><button disabled>Enregistrer l’affectation</button></form></article>';
+    return '<article>'+info+'<p>'+(r.approved_at?'Accord client enregistré':'Accord client à confirmer')+'</p><form data-dispatch="'+e(r.id)+'"><label>Tournée<select><option value="">Non affectée</option>'+options+'</select></label><button disabled>Enregistrer l’affectation</button></form>'+next+cancel+'</article>';
    }).join('');
    area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+   area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
+    const order=entries.find(o=>o.id===button.dataset.order);
+    const action=button.dataset.step;
+    const reason=action==='cancel'?prompt('Motif de l’annulation de '+order.name+' (250 caractères maximum)')?.trim():null;
+    if(action==='cancel'&&(!reason||reason.length>250))return notice('Annulation non enregistrée.');
+    if(action==='approve'&&!confirm('Le client a bien confirmé la commande '+order.name+' ?'))return;
+    if(action==='cancel'&&!confirm('Annuler définitivement la commande '+order.name+' ?'))return;
+    button.disabled=true;
+    try{
+     await db.rpc('platform_order_step',{p_tenant:chosen,p_order:order.id,p_tour:order.tour_id||null,p_before:order.status,p_action:action,p_reason:reason});
+     if(area.isConnected){await dashboard(tab,chosen);notice('Commande mise à jour.');}
+    }catch(err){button.disabled=false;notice(err.message);}
+   });
    area.querySelectorAll('[data-dispatch]').forEach(form=>{
     const order=entries.find(o=>o.id===form.dataset.dispatch);
     const select=form.querySelector('select'),button=form.querySelector('button');
