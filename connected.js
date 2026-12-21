@@ -294,11 +294,24 @@ function conversation(box,token,order,notice,tenant){
    const data=await read(order,null);
    if(n!==seq||!box.isConnected)return;
    const key=JSON.stringify(data.orders.map(o=>o.id));
+   const driver=data.role==='Livreur';
    if(last!==key){
-    box.querySelectorAll('textarea').forEach(t=>drafts.set(t.dataset.order,t.value));
-    if(token)activeGPS?.stop();
+    if(!last)box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+'<button class="secondary" data-alert>Activer les alertes</button><div data-threads></div>';
+    const stack=box.querySelector('[data-threads]'),ids=new Set(data.orders.map(o=>o.id));
+    for(const card of stack.querySelectorAll('.thread')){
+     if(ids.has(card.dataset.id))continue;
+     if(activeGPS&&card.contains(activeGPS.button))activeGPS.stop();
+     drafts.delete(card.dataset.id);seen.delete(card.dataset.id);card.remove();
+    }
+    stack.querySelector('[data-empty]')?.remove();
+    data.orders.forEach((o,i)=>{
+     if(stack.children[i]?.dataset.id===o.id)return;
+     const card=document.createElement('section');card.className='panel thread';card.dataset.id=o.id;
+     card.innerHTML='<h2></h2><p></p><div role="log"></div><div class="route-tools"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form>';
+     stack.insertBefore(card,stack.children[i]||null);
+    });
+    if(!data.orders.length&&!driver)stack.innerHTML='<p data-empty>Aucune livraison en cours.</p>';
     last=key;
-    box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+'<button class="secondary" data-alert>Activer les alertes</button>'+(data.orders.length?data.orders.map(o=>'<section class="panel thread"><h2></h2><p></p><div role="log"></div><div class="route-tools"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form></section>').join(''):'<p>Aucune livraison en cours.</p>');
    }
    const alert=box.querySelector('[data-alert]');
    if(alert){
@@ -321,7 +334,9 @@ function conversation(box,token,order,notice,tenant){
     if(!input.dataset.order){void attachPush(card,token,o.id,notice);input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
     if(data.role==='Livreur')driverTools(card,o,token,data.dispatch,refresh,notice);
     if(tenant&&o.status==='in_delivery'&&!o.handoff)void showLocation(card.querySelector('.route-tools'),tenant,o.id);
-    else if(tenant)card.querySelector('.route-tools').replaceChildren();
+    else if(tenant){
+     const target=card.querySelector('.route-tools');delete target.dataset.query;clearTimeout(target.expiry);target.replaceChildren();
+    }
     const latest=o.messages.at(-1),marker=latest?.id||0;
     if(seen.has(o.id)&&seen.get(o.id)!==marker&&latest&&latest.author!==data.role){
      notice('Nouveau message dans la discussion.');
@@ -343,8 +358,11 @@ function conversation(box,token,order,notice,tenant){
      finally{busy=false;input.disabled=false;}
     };
    });
+   if(driver)driverBoard(box,data.orders,data.dispatch,refresh);
   }catch(err){
    if(n!==seq)return;
+   const sync=box.querySelector('[data-sync]');
+   if(sync)sync.textContent='Connexion interrompue · données à vérifier';
    if([400,401,403].includes(err.status)){if(token)activeGPS?.stop();box.textContent=err.message;clearInterval(timer);}
    else notice('Connexion interrompue. Nouvelle tentative automatique.');
   }
@@ -617,7 +635,7 @@ async function showLocation(target,tenant,id){
   a.textContent='Voir dans Google Maps · '+new Date(point.seen).toLocaleTimeString('fr-FR')+' · précision GPS '+point.accuracy+' m';
   target.replaceChildren(a);
   target.expiry=setTimeout(()=>{target.textContent='Position expirée.';},Math.min(60000,remaining));
- }catch{target.textContent='Position indisponible.';}
+ }catch{if(target.dataset.query===n)target.textContent='Position indisponible.';}
 }
 async function mobileAlert(){
  const opts={body:'Nouveau message de livraison',tag:'tourneo-message'};
@@ -703,6 +721,7 @@ async function teamPanel(area,tenant,notice){
 function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const orders=kind==='order',panel=area.querySelector('section');
  panel.classList.add('dispatch-board');
+ trackDispatch(panel,records,tenant,()=>go(orders?'orders':'tours',state));
  const allTours=records.filter(r=>r.kind==='tour'),byId=new Map(allTours.map(t=>[t.id,t]));
  const live=allTours.filter(t=>t.status==='active');
  const load=new Map();
@@ -809,4 +828,84 @@ function profitability(panel,rows){
   }).join('')||'<p>Aucun résultat.</p>';
  }
  group.onchange=()=>{query.value='';render();};sort.onchange=query.oninput=render;render();
+}
+
+function driverBoard(box,orders,allowed,refresh){
+ let board=box.querySelector('.driver-board');
+ if(!board){
+  board=document.createElement('section');board.className='panel driver-board';
+  board.innerHTML=`<h2>Ma tournée</h2><p data-mode></p><div data-count></div>
+   <div class="owner-tools"><label>Rechercher<input type="search" placeholder="Nom ou adresse"></label>
+   <label>Afficher<select><option value="">Tous les arrêts</option><option value="road">En livraison</option><option value="ready">Prêts au départ</option><option value="wait">Accord attendu</option><option value="sent">Remises signalées</option></select></label></div>
+   <p data-sync></p><button class="secondary" data-retry>Actualiser</button>
+   <div data-stops></div>`;
+  box.querySelector('h1').after(board);
+  board.querySelector('[data-retry]').onclick=()=>void refresh();
+ }
+ const filter=board.querySelector('select'),search=board.querySelector('input'),stops=board.querySelector('[data-stops]');
+ const names={road:'En livraison',ready:'Prêt au départ',wait:'Accord attendu',sent:'Remise signalée'};
+ const cards=[...box.querySelectorAll('.thread')];
+ const counts={road:0,ready:0,wait:0,sent:0};
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const steps=orders.map((o,i)=>{
+  const stage=o.handoff?'sent':o.status==='in_delivery'?'road':o.approved?'ready':'wait';
+  counts[stage]++;
+  const card=cards[i];
+  const heading=card.querySelector('h2');
+  let back=card.querySelector('[data-back]');
+  if(!back){
+   back=document.createElement('button');back.className='secondary';back.dataset.back='';back.textContent='↑ Retour aux arrêts';
+   back.onclick=()=>board.scrollIntoView({block:'start'});card.append(back);
+  }
+  heading.tabIndex=-1;
+  return {stage,card,o};
+ });
+ board.querySelector('[data-mode]').textContent=allowed?'Départ et signalement de remise autorisés':'Consultation et discussion uniquement';
+ board.querySelector('[data-count]').textContent=Object.entries(counts).map(([k,v])=>names[k]+' · '+v).join('   /   ');
+ board.querySelector('[data-sync]').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR')+' · toutes les 6 s à l’écran';
+ function draw(){
+  const term=norm(search.value);
+  const items=steps.filter(({stage,o})=>(!filter.value||stage===filter.value)&&norm(o.name+' '+(o.address||'')).includes(term));
+  const html=items.map(({o,stage})=>'<button class="secondary" data-stop="'+e(o.id)+'"><strong>'+e(o.name)+' · '+names[stage]+'</strong><span>'+e(o.address||'Adresse indisponible')+'</span></button>').join('')||'<p>Aucun arrêt pour cette sélection.</p>';
+  if(stops.dataset.current!==html){
+   stops.innerHTML=html;stops.dataset.current=html;
+   stops.querySelectorAll('[data-stop]').forEach(button=>button.onclick=()=>{
+    const target=steps.find(x=>x.o.id===button.dataset.stop).card;
+    target.scrollIntoView({block:'start'});target.querySelector('h2').focus({preventScroll:true});
+   });
+  }
+  for(const step of steps)step.card.hidden=!items.includes(step)&&!step.card.contains(activeGPS?.button||null);
+ }
+ search.oninput=filter.onchange=draw;draw();
+}
+function trackDispatch(panel,records,tenant,refresh){
+ const region=document.createElement('div');region.className='dispatch-live';
+ region.innerHTML='<small data-live></small><div data-changes role="status"></div><button hidden class="secondary">Actualiser les fiches</button>';
+ panel.querySelector('h2').after(region);
+ const stamp=region.querySelector('[data-live]'),changes=region.querySelector('[data-changes]'),button=region.querySelector('button');
+ const tracked=r=>r.kind==='order'&&['assigned','in_delivery','active'].includes(r.status);
+ const old=new Map(records.filter(tracked).map(r=>[r.id,r]));
+ const status=r=>r.handoff_at?'Remise signalée':r.status==='in_delivery'?'En livraison':r.status==='assigned'?'Affectée':'Non affectée';
+ const signature=r=>[r.status,r.handoff_at,r.tour_id,r.approved_at].join('|');
+ let pending=false;
+ button.onclick=()=>{if(panel.querySelector('textarea:not([disabled])')&&[...panel.querySelectorAll('textarea')].some(t=>t.value.trim())&&!confirm('Actualiser et abandonner les messages non envoyés ?'))return;void refresh();};
+ stamp.textContent='Suivi des commandes · toutes les 6 s à l’écran';
+ async function tick(){
+  if(!panel.isConnected){clearInterval(timer);return;}
+  if(pending||document.hidden)return;
+  pending=true;
+  try{
+   const rows=await db.liveOrders(tenant);
+   if(!panel.isConnected)return;
+   const now=new Map(rows.map(r=>[r.id,r]));
+   const delta=rows.filter(r=>!old.has(r.id)||signature(old.get(r.id))!==signature(r)).map(r=>r.name+' · '+status(r));
+   for(const [id,r] of old)if(!now.has(id))delta.push(r.name+' · Sortie des commandes en cours');
+   stamp.textContent='Dernière vérification à '+new Date().toLocaleTimeString('fr-FR');
+   const summary=delta.join(' • ');
+   if(changes.textContent!==summary)changes.textContent=summary;
+   button.hidden=!delta.length;
+  }catch{stamp.textContent='Suivi interrompu · nouvelle tentative automatique';button.hidden=false;}
+  finally{pending=false;}
+ }
+ const timer=setInterval(tick,6000);
 }

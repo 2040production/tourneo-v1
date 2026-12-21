@@ -61,3 +61,5 @@ export async function ownRole(id){
  if(!rows.length)throw Error('Accès à cette entreprise indisponible.');
  return rows[0].role;
 }
+
+export const liveOrders=id=>request('/rest/v1/platform_operations?select=id,name,status,tour_id,approved_at,handoff_at&tenant_id=eq.'+encodeURIComponent(id)+'&kind=eq.order&status=in.(active,assigned,in_delivery)&order=created_at.desc');
