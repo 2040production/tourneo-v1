@@ -208,16 +208,20 @@ export async function openConnected(host,notice){
    return;
   }
   if(tab==='overview'){
-   area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section>
+   area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
    <section class="panel"><h2>Ajouter une charge</h2><form id="expense"><label>Libellé<input name="label" required maxlength="100"></label><label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label><button>Enregistrer la charge</button></form></section>`;
    const period=area.querySelector('#period'),form=area.querySelector('#expense'),box=area.querySelector('#report');
    let seq=0,key=crypto.randomUUID();
    async function load(){
-    const n=++seq;box.textContent='Chargement…';
+    const n=++seq,detail=area.querySelector('#profitability');
+    box.textContent=detail.textContent='Chargement…';
+    db.rpc('platform_profitability',{p_tenant:chosen,p_period:period.value}).then(rows=>{
+     if(n===seq&&area.isConnected)profitability(detail,rows);
+    }).catch(err=>{if(n===seq)detail.textContent=err.message;});
     try{
      const r=await db.rpc('platform_report',{p_tenant:chosen,p_period:period.value});
      if(n!==seq)return;
-     const metrics=[['Ventes',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Après charges',r.net],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
+     const metrics=[['Chiffre d’affaires',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Résultat après charges saisies',r.net],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
      box.innerHTML='<p>'+Number(r.deliveries)+' livraisons terminées</p><div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'—':euros(value))+'</strong></article>').join('')+'</div>'+
       (r.missing?'<p>Calcul incomplet pour '+Number(r.missing)+' lignes sans coût à la vente.</p>':'')+
       (r.recent?.length?'<h3>Dernières charges</h3>'+r.recent.map(x=>'<p>'+new Date(x.created_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' · '+e(x.label)+' · '+euros(x.amount)+'</p>').join(''):'');
@@ -774,4 +778,35 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
   picks.forEach(x=>x.input.checked=false);sync();
  }
  search.oninput=status.onchange=update;if(route)route.onchange=update;update();
+}
+
+function profitability(panel,rows){
+ if(!rows.length){panel.innerHTML='<h2>Rentabilité</h2><p>Aucune vente sur cette période.</p>';return;}
+ panel.innerHTML=`<h2>Rentabilité</h2><p>Marge brute avant les charges de l’entreprise. Les coûts sont ceux enregistrés lors des ventes.</p>
+ <div class="owner-tools"><label>Regrouper par<select data-group><option value="product">Produit</option><option value="driver">Livreur</option><option value="tour">Tournée</option></select></label>
+ <label>Trier par<select data-sort><option value="margin">Marge la plus élevée</option><option value="loss">Marge la plus faible</option><option value="revenue">Chiffre d’affaires</option><option value="missing">Coûts manquants</option></select></label></div>
+ <label>Rechercher<input type="search" placeholder="Nom ou référence"></label>
+ <div data-breakdown aria-live="polite"></div>`;
+ const group=panel.querySelector('[data-group]'),sort=panel.querySelector('[data-sort]'),query=panel.querySelector('input'),out=panel.querySelector('[data-breakdown]');
+ const fold=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const money=v=>v==null?'Inconnu':euros(v);
+ const number=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:3});
+ function render(){
+  const key=sort.value,term=fold(query.value);
+  const items=rows.filter(x=>x.category===group.value&&fold(x.name+' '+(x.id||'').slice(0,8)).includes(term));
+  items.sort((a,b)=>{
+   if(key==='revenue'||key==='missing')return b[key]-a[key];
+   if(a.margin==null||b.margin==null)return Number(a.margin==null)-Number(b.margin==null);
+   return key==='loss'?a.margin-b.margin:b.margin-a.margin;
+  });
+  out.innerHTML=items.map(x=>{
+   const rate=x.revenue>0&&x.margin!=null?' · '+number(Math.round(1000*x.margin/x.revenue)/10)+' % du CA':'';
+   const detail=x.category==='product'?number(x.qty)+' '+e(x.unit):x.direct?number(x.direct)+' vente(s) directe(s)':number(x.deliveries)+' livraison(s)';
+   const date=x.started?' · '+new Date(x.started).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}):'';
+   return `<article class="profit-row"><div><strong>${e(x.name)}</strong><small>${detail}${date}${x.id?' · #'+e(x.id.slice(0,8)):''}</small></div>
+   <div>CA ${euros(x.revenue)}<small>Coût · ${money(x.cost)}</small></div>
+   <div><strong>${x.margin==null?'Marge inconnue':(x.margin<0?'Perte brute '+euros(-x.margin):'Marge brute '+euros(x.margin))}</strong><small>${x.missing?number(x.missing)+' ligne(s) sans coût':rate.slice(3)}</small></div></article>`;
+  }).join('')||'<p>Aucun résultat.</p>';
+ }
+ group.onchange=()=>{query.value='';render();};sort.onchange=query.oninput=render;render();
 }
