@@ -103,10 +103,10 @@ export async function openConnected(host,notice){
     if(kind==='tour'){
      const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled');
      const done=list.filter(o=>o.status==='delivered');
-     const paid=done.reduce((sum,o)=>sum+o.paid_cents,0);
+     const paid=done.reduce((sum,o)=>sum+Number(o.paid_cents),0);
      const due=done.reduce((sum,o)=>sum+o.total_cents-o.paid_cents,0);
      const close=r.status==='closed'?'Clôturée':done.length===list.length?'<button data-close="'+e(r.id)+'">Clôturer la tournée</button>':'';
-     return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+' · '+(o.status==='delivered'?'Livrée':o.status==='in_delivery'?'En livraison':'En attente')+'</li>').join('')+'</ul><p>'+done.length+' / '+list.length+' livrées · Réglé '+euros(paid)+' · Reste '+euros(due)+'</p>'+close+'</article>';
+     return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+' · '+(o.status==='delivered'?'Livrée':o.status==='in_delivery'?'En livraison':'En attente')+'</li>').join('')+'</ul><p>'+done.length+' / '+list.length+' livrées · Réglé '+euros(paid)+' · Reste sur livraisons effectuées '+euros(due)+'</p>'+close+'</article>';
     }
     if(kind==='driver')return '<div class="record">'+title+'</div>';
     const info=title+(r.handoff_at&&r.status==='in_delivery'?'<p class="badge">Remise signalée par le livreur</p>':'')+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
@@ -121,7 +121,8 @@ export async function openConnected(host,notice){
    }).join('');
    area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
-    (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+    (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver'&&r.status==='active').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+   if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice);
    area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
     const order=entries.find(o=>o.id===button.dataset.order);
     const action=button.dataset.step;
@@ -132,7 +133,7 @@ export async function openConnected(host,notice){
     button.disabled=true;
     try{
      await db.rpc('platform_order_step',{p_tenant:chosen,p_order:order.id,p_tour:order.tour_id||null,p_before:order.status,p_action:action,p_reason:reason});
-     if(area.isConnected){await dashboard(tab,chosen);notice('Commande mise à jour.');}
+     if(area.isConnected){await dashboard(tab,chosen,ownerState);notice('Commande mise à jour.');}
     }catch(err){button.disabled=false;notice(err.message);}
    });
    area.querySelectorAll('[data-dispatch]').forEach(form=>{
@@ -142,10 +143,11 @@ export async function openConnected(host,notice){
     form.onsubmit=async ev=>{
      ev.preventDefault();
      if(button.disabled)return;
+     if(order.tour_id&&!confirm('Modifier l’affectation de '+order.name+' vers '+select.selectedOptions[0].textContent+' ?'))return;
      button.disabled=select.disabled=true;
      try{
       await db.rpc('platform_dispatch',{p_tenant:chosen,p_order:order.id,p_previous:order.tour_id||null,p_tour:select.value||null});
-      if(area.isConnected){await dashboard(tab,chosen);notice('Affectation enregistrée.');}
+      if(area.isConnected){await dashboard(tab,chosen,ownerState);notice('Affectation enregistrée.');}
      }catch(err){notice(err.message);select.disabled=false;select.onchange();}
     };
    });
@@ -155,7 +157,7 @@ export async function openConnected(host,notice){
     button.disabled=true;
     try{
      await db.rpc(fn,{p_tenant:chosen,...args});
-     if(area.isConnected){notice('Enregistré.');await dashboard(tab,chosen);}
+     if(area.isConnected){notice('Enregistré.');await dashboard(tab,chosen,ownerState);}
     }catch(err){button.disabled=false;notice(err.message);}
    }
    area.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
@@ -464,7 +466,7 @@ async function ledger(area,tenant,notice){
     const receipts=o.receipts||[],initial=o.paid_cents-receipts.reduce((v,r)=>v+r[0],0);
     return `<article><strong>${e(o.name)}</strong> · ${e(labels[o.status])}
      <p>${e(o.tour||'Sans tournée')} · ${euros(o.total_cents)} ${o.cancel_reason?e(o.cancel_reason):''}</p>
-     ${delivered?'<p>Réglé '+euros(o.paid_cents)+' · Reste '+euros(due)+'</p>':''}
+     ${delivered?'<p>Réglé '+euros(o.paid_cents)+' · Reste sur livraisons effectuées '+euros(due)+'</p>':''}
      <details><summary>Étapes et règlements</summary>
      ${(o.events||[]).map(([a,d])=>'<p>'+date(d)+' · '+e(labels[a]||a)+'</p>').join('')||'Aucune étape enregistrée'}
      ${delivered?'<p>À la livraison · '+e(labels[o.payment_method])+' · '+euros(initial)+'</p>':''}
@@ -661,4 +663,82 @@ async function teamPanel(area,tenant,notice){
   }catch(err){notice(err.message);}finally{button.disabled=false;}
  };
  await load();
+}
+
+function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
+ const orders=kind==='order',panel=area.querySelector('section');
+ panel.classList.add('dispatch-board');
+ const allTours=records.filter(r=>r.kind==='tour'),byId=new Map(allTours.map(t=>[t.id,t]));
+ const live=allTours.filter(t=>t.status==='active');
+ const load=new Map();
+ for(const o of records)if(o.kind==='order'&&o.tour_id&&!['cancelled','delivered'].includes(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
+ const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(load.get(t.id)||0)+' en cours</option>').join('');
+ const statuses=orders?{open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées'}:{active:'Actives',closed:'Clôturées'};
+ const cards=[...panel.querySelectorAll(':scope > article')];
+ panel.querySelector('h2').insertAdjacentHTML('afterend',`
+ <button class="secondary" data-create>Ajouter une ${orders?'commande':'tournée'}</button>
+ <div class="owner-tools"><label>Rechercher<input type="search" placeholder="${orders?'Client, adresse, livreur…':'Tournée ou livreur'}"></label>
+ <label>État<select data-status><option value="">Tous les états</option>${Object.entries(statuses).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')}</select></label></div>
+ ${orders?'<label>Tournée<select data-route><option value="">Toutes les tournées</option>'+choices(allTours)+'</select></label>':''}
+ <p role="status" data-results></p>
+ ${orders&&live.length?`<details class="bulk"><summary>Affectation groupée</summary>
+ <p>Choisissez jusqu’à 100 commandes visibles. Changer les filtres efface la sélection.</p>
+ <label class="check"><input type="checkbox" data-all> Tout sélectionner</label>
+ <label>Tournée de destination<select data-target><option value="">Choisir une tournée</option>${choices(live)}</select></label>
+ <button data-apply disabled>Affecter</button></details>`:''}`);
+ const get=s=>panel.querySelector(s),search=get('input[type=search]'),status=get('[data-status]'),route=get('[data-route]'),bulk=get('.bulk');
+ area.querySelector('[data-create]').onclick=()=>{const f=area.querySelector('#operation');f.scrollIntoView({block:'center'});f.elements.namedItem('name').focus({preventScroll:true});};
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const picks=[];
+ const texts=entries.map((r,i)=>{
+  const t=orders?byId.get(r.tour_id):r,card=cards[i];
+  if(orders&&t)card.insertAdjacentHTML('afterbegin','<p class="badge">'+e(t.name)+' · '+e(driver(t))+'</p>');
+  if(!orders){
+   card.insertAdjacentHTML('beforeend','<button class="secondary" data-view>Voir les commandes</button>');
+   card.querySelector('[data-view]').onclick=()=>go('orders',{route:r.id});
+  }else if(bulk&&['active','assigned'].includes(r.status)){
+   card.insertAdjacentHTML('afterbegin','<label class="check" hidden><input type="checkbox" data-pick> Sélectionner '+e(r.name)+'</label>');
+   const input=card.querySelector('[data-pick]');picks.push({r,input,card});input.onchange=sync;
+  }
+  return norm([r.name,r.data.address,t?.name,t&&driver(t)].join(' '));
+ });
+ const visible=()=>picks.filter(x=>!x.card.hidden);
+ const selected=()=>visible().filter(x=>x.input.checked);
+ function sync(){
+  if(!bulk)return;
+  const count=selected().length,total=visible().length,all=get('[data-all]'),apply=get('[data-apply]');
+  all.checked=count>0&&count===total;all.indeterminate=count>0&&count<total;all.disabled=!total||total>100;
+  apply.disabled=!count||count>100||!get('[data-target]').value;
+  apply.textContent='Affecter la sélection ('+count+')';
+ }
+ if(bulk){
+  bulk.ontoggle=()=>{for(const {input} of picks)input.parentElement.hidden=!bulk.open;};
+  get('[data-all]').onchange=ev=>{visible().forEach(x=>x.input.checked=ev.target.checked);sync();};
+  get('[data-target]').onchange=sync;
+  get('[data-apply]').onclick=async ev=>{
+   const target=byId.get(get('[data-target]').value),batch=selected().map(x=>x.r).filter(r=>r.tour_id!==target?.id);
+   if(!target||!batch.length)return notice('Ces commandes sont déjà affectées à cette tournée.');
+   const moved=batch.filter(r=>r.tour_id).length;
+   if(!confirm('Affecter '+batch.length+' commande(s) à '+target.name+' avec '+driver(target)+' ? '+moved+' changeront de tournée.'))return;
+   const button=ev.currentTarget;button.disabled=true;
+   try{
+    await db.rpc('platform_dispatch_batch',{p_tenant:tenant,p_tour:target.id,p_orders:batch.map(r=>({id:r.id,previous:r.tour_id||null}))});
+    if(area.isConnected){notice('Affectation enregistrée.');await go('orders',state);}
+   }catch(err){notice(err.message);sync();}
+  };
+ }
+ search.value=state.query||'';status.value=state.status||'';if(route)route.value=state.route||'';
+ function update(){
+  const q=norm(search.value),s=status.value;
+  Object.assign(state,{query:search.value,status:s,route:route?.value||''});
+  let count=0;
+  entries.forEach((r,i)=>{
+   const match=!s||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
+   cards[i].hidden=!(match&&texts[i].includes(q)&&(!route?.value||r.tour_id===route.value));
+   if(!cards[i].hidden)count++;
+  });
+  get('[data-results]').textContent=count+' / '+entries.length+(orders?' commandes':' tournées');
+  picks.forEach(x=>x.input.checked=false);sync();
+ }
+ search.oninput=status.onchange=update;if(route)route.onchange=update;update();
 }
