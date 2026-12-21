@@ -17,7 +17,7 @@ export async function openConnected(host,notice){
  host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.login(f.get('email'),f.get('password'));await dashboard();}catch(err){notice(err.message);}};
  async function dashboard(tab='overview',chosen=''){
   const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
-  const items=operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette']];
+  const items=operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette']];
   if(!items.some(x=>x[0]===tab))tab='overview';
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
   clearInterval(openConnected.timer);
@@ -47,6 +47,7 @@ export async function openConnected(host,notice){
   }
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
+  if(tab==='ledger')return ledger(area,chosen,notice);
   if(['orders','tours','drivers'].includes(tab)){
    const [records,catalog,balances]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[]]);
    for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
@@ -74,7 +75,7 @@ export async function openConnected(host,notice){
      return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+' · '+(o.status==='delivered'?'Livrée':o.status==='in_delivery'?'En livraison':'En attente')+'</li>').join('')+'</ul><p>'+done.length+' / '+list.length+' livrées · Réglé '+euros(paid)+' · Reste '+euros(due)+'</p>'+close+'</article>';
     }
     if(kind==='driver')return '<div class="record">'+title+'</div>';
-    const info=title+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
+    const info=title+(r.handoff_at&&r.status==='in_delivery'?'<p class="badge">Remise signalée par le livreur</p>':'')+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
     if(r.status==='delivered')return '<article>'+info+'<p>Livrée · '+methods[r.payment_method]+' · Réglé '+euros(r.paid_cents)+' · Reste '+euros(r.total_cents-r.paid_cents)+'</p></article>';
     if(r.status==='cancelled')return '<article>'+info+'<p>Annulée · '+e(r.cancel_reason)+'</p></article>';
     const action=(key,label)=>'<button type="button" data-order="'+e(r.id)+'" data-step="'+key+'">'+label+'</button>';
@@ -223,11 +224,12 @@ export async function openConnected(host,notice){
 
 function access(r){
  if(['closed','delivered','cancelled'].includes(r.status))return '';
- return '<details class="share"><summary>Accès '+(r.kind==='tour'?'livreur':'client')+'</summary><p>Lien confidentiel valable 24 h. Un nouveau lien remplace le précédent.</p><button data-link="'+e(r.id)+'">Créer le lien</button><button class="secondary" data-revoke="'+e(r.id)+'">Révoquer</button><input readonly hidden aria-label="Lien confidentiel"></details>'+
+ return '<details class="share"><summary>Accès '+(r.kind==='tour'?'livreur':'client')+'</summary><p>Lien confidentiel valable 24 h. Un nouveau lien remplace le précédent.</p><button data-link="'+e(r.id)+'">Créer le lien de consultation</button>'+(r.kind==='tour'?'<button data-drive="'+e(r.id)+'">Autoriser départ et remise</button>':'')+'<button class="secondary" data-revoke="'+e(r.id)+'">Révoquer</button><input readonly hidden aria-label="Lien confidentiel"></details>'+
  (r.kind==='order'?'<details data-chat="'+e(r.id)+'"><summary>Discussion</summary><div></div></details>':'');
 }
 function conversation(box,token,order,notice){
- let last='',busy=false,seq=0;
+ let last='',busy=false,seq=0,alerts=false;
+ const seen=new Map(),drafts=new Map();
  const read=(id,body)=>db.rpc('platform_visit',{p_token:token,p_order:id,p_body:body});
  async function refresh(){
   if(!box.isConnected||box.closest('details:not([open])'))return;
@@ -237,11 +239,35 @@ function conversation(box,token,order,notice){
    if(n!==seq||!box.isConnected)return;
    const key=JSON.stringify(data.orders.map(o=>o.id));
    if(last!==key){
+    box.querySelectorAll('textarea').forEach(t=>drafts.set(t.dataset.order,t.value));
     last=key;
-    box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+(data.orders.length?data.orders.map(o=>'<section class="panel thread"><h2></h2><p></p><div role="log"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form></section>').join(''):'<p>Aucune livraison en cours.</p>');
+    box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+'<button class="secondary" data-alert>Activer les alertes</button>'+(data.orders.length?data.orders.map(o=>'<section class="panel thread"><h2></h2><p></p><div role="log"></div><div class="route-tools"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form></section>').join(''):'<p>Aucune livraison en cours.</p>');
+   }
+   const alert=box.querySelector('[data-alert]');
+   if(alert){
+    alert.textContent=alerts?'Désactiver les alertes':'Activer les alertes';
+    alert.onclick=async()=>{
+     alerts=!alerts;
+     if(alerts&&'Notification' in window&&Notification.permission==='default'){
+      try{await Notification.requestPermission();}catch{}
+     }
+     alert.textContent=alerts?'Désactiver les alertes':'Activer les alertes';
+     notice(alerts?'Alertes actives tant que cette discussion reste ouverte.':'Alertes désactivées.');
+    };
    }
    data.orders.forEach((o,i)=>{
     const card=box.querySelectorAll('.thread')[i],log=card.querySelector('[role=log]'),form=card.querySelector('form');
+    const input=form.querySelector('textarea');
+    if(!input.dataset.order){input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
+    if(data.role==='Livreur')driverTools(card,o,token,data.dispatch,refresh,notice);
+    const latest=o.messages.at(-1),marker=latest?.id||0;
+    if(seen.has(o.id)&&seen.get(o.id)!==marker&&latest&&latest.author!==data.role){
+     notice('Nouveau message dans la discussion.');
+     if(alerts&&'Notification' in window&&Notification.permission==='granted'){
+      try{new Notification('TOURNEO',{body:'Nouveau message de livraison',tag:'tourneo-message'});}catch{}
+     }
+    }
+    seen.set(o.id,marker);
     card.querySelector('h2').textContent=o.name;
     card.querySelector('p').textContent=[o.address,({active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'})[o.status],...(o.lines||[]).map(l=>l.name+' × '+l.qty+' '+l.unit),o.total!=null?euros(o.total):''].filter(Boolean).join(' · ');
     const html=o.messages.map(m=>'<p><b>'+e(m.author)+'</b> · '+new Date(m.sent_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'<br>'+e(m.body)+'</p>').join('');
@@ -250,7 +276,7 @@ function conversation(box,token,order,notice){
      ev.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim();
      if(!body||busy)return;
      busy=true;input.disabled=true;
-     try{await read(o.id,body);input.value='';await refresh();}
+     try{await read(o.id,body);input.value='';drafts.delete(o.id);await refresh();}
      catch(err){notice(err.message);}
      finally{busy=false;input.disabled=false;}
     };
@@ -261,17 +287,18 @@ function conversation(box,token,order,notice){
    else notice('Connexion interrompue. Nouvelle tentative automatique.');
   }
  }
- const timer=setInterval(()=>{if(!box.isConnected||box.closest('details:not([open])'))clearInterval(timer);else if(!document.hidden&&!busy)void refresh();},6000);
+ const timer=setInterval(()=>{if(!box.isConnected||box.closest('details:not([open])'))clearInterval(timer);else if((alerts||!document.hidden)&&!busy)void refresh();},6000);
  void refresh();
  return ()=>{++seq;clearInterval(timer);};
 }
 function bindSharing(area,tenant,notice){
  area.querySelectorAll('.share button').forEach(button=>button.onclick=async()=>{
-  const create=!!button.dataset.link,scope=button.dataset.link||button.dataset.revoke;
+  const drive=button.dataset.drive,create=!!(drive||button.dataset.link),scope=drive||button.dataset.link||button.dataset.revoke;
+  if(drive&&!confirm('Le porteur du lien pourra démarrer les livraisons et signaler les remises de cette tournée. Continuer ?'))return;
   if(!confirm(create?'Créer un accès de 24 h et invalider le précédent ?':'Révoquer cet accès ?'))return;
   const input=button.parentElement.querySelector('input');
   try{
-   const token=await db.rpc('platform_link',{p_tenant:tenant,p_scope:scope,p_create:create});
+   const token=drive?await db.rpc('platform_driver_link',{p_tenant:tenant,p_scope:scope}):await db.rpc('platform_link',{p_tenant:tenant,p_scope:scope,p_create:create});
    input.hidden=!create;input.value=create?location.origin+location.pathname+'#suivi='+token:'';
    if(create){input.onclick=()=>input.select();input.select();}
    notice(create?'Lien prêt à copier.':'Accès révoqué.');
@@ -302,4 +329,75 @@ async function stockPanel(area,tenant,products,reload,notice){
    if(area.isConnected){notice('Enregistré.');await reload();}
   }catch(err){notice(err.message);b.disabled=false;}
  });
+}
+
+async function ledger(area,tenant,notice){
+ const labels={active:'En attente',assigned:'Affectée',delivered:'Livrée',in_delivery:'En livraison',cancelled:'Annulée',approve:'Accord client',start:'Départ',return:'Retour en attente',cancel:'Annulation',driver_start:'Départ du livreur',driver_handoff:'Remise signalée',collection:'Règlement complémentaire',cash:'Espèces',card:'Carte',credit:'Crédit',prepaid:'Prépayé'};
+ const date=s=>new Date(s).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+ area.innerHTML='<section class="panel"><h2>Historique des commandes</h2><label>Afficher<select id="filter"><option value="all">Toutes les commandes</option><option value="due">Impayés et paiements partiels</option></select></label><div id="entries"></div></section>';
+ const filter=area.querySelector('#filter'),list=area.querySelector('#entries');
+ let page=0,seq=0;
+ async function render(){
+  const n=++seq;
+  list.textContent='Chargement…';
+  try{
+   const rows=await db.rpc('platform_ledger',{p_tenant:tenant,p_due:filter.value==='due',p_page:page});
+   if(n!==seq||!area.isConnected)return;
+   if(!rows.length&&page){page--;return render();}
+   list.innerHTML=(rows.slice(0,20).map(o=>{
+    const delivered=o.status==='delivered',due=o.total_cents-o.paid_cents;
+    const receipts=o.receipts||[],initial=o.paid_cents-receipts.reduce((v,r)=>v+r[0],0);
+    return `<article><strong>${e(o.name)}</strong> · ${e(labels[o.status])}
+     <p>${e(o.tour||'Sans tournée')} · ${euros(o.total_cents)} ${o.cancel_reason?e(o.cancel_reason):''}</p>
+     ${delivered?'<p>Réglé '+euros(o.paid_cents)+' · Reste '+euros(due)+'</p>':''}
+     <details><summary>Étapes et règlements</summary>
+     ${(o.events||[]).map(([a,d])=>'<p>'+date(d)+' · '+e(labels[a]||a)+'</p>').join('')||'Aucune étape enregistrée'}
+     ${delivered?'<p>À la livraison · '+e(labels[o.payment_method])+' · '+euros(initial)+'</p>':''}
+     ${receipts.map(([amount,m,d])=>'<p>'+date(d)+' · '+e(labels[m])+' · '+euros(amount)+'</p>').join('')}</details>
+     ${delivered&&due>0?`<form data-collect="${e(o.id)}"><label>Règlement reçu (€)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required max="${due/100}" value="${(due/100).toFixed(2)}"></label><label>Mode<select name="method" required><option value="">Choisir</option><option value="cash">Espèces</option><option value="card">Carte</option></select></label><button>Enregistrer le règlement</button></form>`:''}</article>`;
+   }).join('')||'<p>Aucune commande pour ce filtre.</p>')+
+   '<div class="actions">'+(page?'<button data-page="-1">Précédent</button>':'')+(rows.length>20?'<button data-page="1">Suivant</button>':'')+'</div>';
+   list.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.page);void render();});
+   list.querySelectorAll('[data-collect]').forEach(form=>{
+    const o=rows.find(v=>v.id===form.dataset.collect),key=crypto.randomUUID();
+    form.onsubmit=async ev=>{
+     ev.preventDefault();const button=form.querySelector('button'),f=new FormData(form),amount=Math.round(Number(f.get('amount'))*100);
+     if(button.disabled||!confirm('Confirmer la réception de '+euros(amount)+' pour '+o.name+' ? Aucun débit bancaire.'))return;
+     button.disabled=true;
+     try{
+      await db.rpc('platform_collect',{p_tenant:tenant,p_order:o.id,p_key:key,p_amount:amount,p_method:f.get('method'),p_before:o.paid_cents});
+      notice('Règlement enregistré.');await render();
+     }catch(err){button.disabled=false;notice(err.message);}
+    };
+   });
+  }catch(err){if(n===seq)list.textContent=err.message;}
+ }
+ filter.onchange=()=>{page=0;void render();};await render();
+}
+function driverTools(card,o,token,allowed,refresh,notice){
+ const tools=card.querySelector('.route-tools');
+ const signature=JSON.stringify([o.address,o.status,o.approved,o.handoff,allowed]);
+ if(tools.dataset.state===signature)return;
+ tools.dataset.state=signature;tools.replaceChildren();
+ if(o.address){
+  const link=document.createElement('a');
+  link.href='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(o.address);
+  link.target='_blank';link.rel='noopener noreferrer';link.textContent='Itinéraire dans Google Maps ↗';tools.append(link);
+ }
+ if(!allowed)return;
+ if(o.handoff||!o.approved){
+  const label=document.createElement('p');label.textContent=o.handoff?'Remise signalée · validation du commerce en attente':'Accord client en attente';tools.append(label);return;
+ }
+ if(!['assigned','in_delivery'].includes(o.status))return;
+ const start=o.status==='assigned',button=document.createElement('button');
+ button.textContent=start?'Démarrer la livraison':'Signaler la remise au client';
+ button.onclick=async()=>{
+  if(button.disabled||!confirm(button.textContent+' · '+o.name+' ?'))return;
+  button.disabled=true;
+  try{
+   await db.rpc('platform_driver_step',{p_token:token,p_order:o.id,p_action:start?'start':'handoff'});
+   await refresh();
+  }catch(err){notice(err.message);button.disabled=false;}
+ };
+ tools.append(button);
 }

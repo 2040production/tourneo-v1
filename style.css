@@ -217,3 +217,11 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .thread [role=log]{max-height:300px;overflow:auto;white-space:pre-wrap}
 .thread [role=log] p{padding:10px 14px;border-radius:12px;background:var(--bg)}
 @media(max-width:650px){#connected-area article button,#connected-area details button,.thread button{width:100%;margin:5px 0;min-height:48px}#content input,#content textarea,#content select{min-width:0;font-size:16px;max-width:100%}.thread{padding:14px}.thread .panel{padding:8px}}
+
+.route-tools,.share[open],#entries form{display:grid;gap:12px;margin-block:14px}
+.route-tools:empty{display:none}
+.route-tools a{display:flex;align-items:center;min-height:48px;color:#bed3ff;font-weight:700}
+.thread [role=log] p{overflow-wrap:anywhere}
+#entries article{padding-block:18px}
+#entries .actions{flex-wrap:wrap}
+#content button[data-alert]{min-height:46px}
