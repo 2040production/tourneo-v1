@@ -14,7 +14,39 @@ export async function openConnected(host,notice){
   conversation(host,token,null,notice);return;
  }
  host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
- host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.login(f.get('email'),f.get('password'));await dashboard();}catch(err){notice(err.message);}};
+ const invitation=new URLSearchParams(location.hash.slice(1)).get('entreprise');
+ const loginForm=host.querySelector('form');
+ if(invitation){
+  history.replaceState(null,'',location.pathname);
+  if(!/^[a-f0-9-]{72}$/.test(invitation)){host.textContent='Invitation invalide.';return;}
+  host.querySelector('h1').textContent='Invitation commerçant';
+  loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’adresse vérifiée de votre invitation. Vous pourrez consulter la formule avant de confirmer.</p>');
+  loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
+ }
+ loginForm.onsubmit=async ev=>{
+  ev.preventDefault();const f=new FormData(loginForm),email=f.get('email'),password=f.get('password');
+  if(loginForm.dataset.busy)return;
+  loginForm.dataset.busy='1';
+  loginForm.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+   if(invitation&&ev.submitter?.value==='signup'){
+    if(password.length<10)throw Error('Choisissez au moins 10 caractères.');
+    if(!confirm('Demander un e-mail de confirmation à '+email+' ?'))return;
+    await db.register(email,password);
+    loginForm.querySelector('[role=status]').textContent='Si le compte est nouveau, confirmez votre adresse par e-mail puis rouvrez le lien privé. Si vous avez déjà un compte, connectez-vous.';
+    return;
+   }
+   await db.login(email,password);
+   if(invitation){
+    const accept=p_confirm=>db.rpc('platform_accept_invite',{p_token:invitation,p_confirm});
+    const info=await accept(false);
+    if(!confirm('Administrer '+info.name+' · '+planLabel(info.plan)+' · '+euros(info.fee)+' par mois ?')){db.logout();return;}
+    const created=await accept(true);
+    await dashboard('overview',created.id);
+   }else await dashboard();
+  }catch(err){db.logout();notice(err.message);}
+  finally{delete loginForm.dataset.busy;loginForm.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ };
  async function dashboard(tab='overview',chosen=''){
   const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
   const items=operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette']];

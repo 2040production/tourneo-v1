@@ -54,3 +54,5 @@ export const listSales=id=>request('/rest/v1/platform_sales?select=*&tenant_id=e
 export const publicShop=slug=>request('/rest/v1/rpc/platform_public_shop',{p_slug:slug},false);
 
 export const driverStock=id=>request('/rest/v1/platform_driver_stock?select=*&tenant_id=eq.'+encodeURIComponent(id));
+
+export const register=(email,password)=>request('/auth/v1/signup?redirect_to='+encodeURIComponent('https://2040production.github.io/tourneo-v1/'),{email,password},false);
