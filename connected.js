@@ -252,7 +252,7 @@ export async function openConnected(host,notice){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
    return;
   }
-  if(tab==='stock')await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);
+  if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_record_sale',{p_tenant:chosen,p_product:f.get('product'),p_qty:Number(f.get('qty'))});await dashboard(tab,chosen);notice('Vente enregistrée.');}catch(err){notice(err.message);}});
   area.querySelector('#importP')?.addEventListener('submit',async ev=>{ev.preventDefault();try{const rows=JSON.parse(new FormData(ev.target).get('rows'));await db.rpc('platform_import_products',{p_tenant:chosen,p_rows:rows});await dashboard(tab,chosen);notice('Import terminé.');}catch(err){notice(err.message);}});
@@ -353,28 +353,99 @@ function bindSharing(area,tenant,notice){
   d.ontoggle=()=>{stop?.();if(d.open)stop=conversation(d.querySelector('div'),null,d.dataset.chat,notice,tenant);};
  });
 }
+export function stockFigures(p,balances){
+ const central=Math.round(Number(p.quantity)*1000);
+ const drivers=balances.reduce((n,b)=>n+Math.round(Number(b.quantity)*1000),0);
+ const total=(central+drivers)/1000;
+ const revenue=Math.round(total*p.price_cents);
+ const cost=p.cost_cents==null&&total>0?null:Math.round(total*Number(p.cost_cents));
+ return {total,drivers:drivers/1000,revenue,cost,margin:cost==null?null:revenue-cost};
+}
 async function stockPanel(area,tenant,products,reload,notice){
  const [drivers,stocks]=await Promise.all([db.listOperations(tenant),db.driverStock(tenant)]);
  if(!area.isConnected)return;
  const people=drivers.filter(d=>d.kind==='driver'&&d.status==='active');
- area.insertAdjacentHTML('beforeend','<section class="panel"><h2>Stocks livreurs et coûts</h2>'+products.map(p=>{
- const rows=people.map(d=>({name:d.name,id:d.id,q:stocks.find(s=>s.driver_id===d.id&&s.product_id===p.id)?.quantity||0}));
- return '<details data-stock="'+e(p.id)+'"><summary>'+e(p.name)+' · dépôt '+e(p.quantity)+' '+e(p.unit)+'</summary>'+
- '<form data-cost><label>Coût unitaire (€) pour les prochaines ventes<input name="cost" type="number" step=".01" min="0" placeholder="Non renseigné" value="'+(p.cost_cents==null?'':p.cost_cents/100)+'"></label><button>Enregistrer le coût</button></form>'+
- (rows.length?'<form data-move><label>Livreur et stock actuel<select name="driver">'+rows.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+e(d.q)+' '+e(p.unit)+'</option>').join('')+'</select></label><label>Sens<select name="direction"><option value="1">Dépôt vers livreur</option><option value="-1">Retour au dépôt</option></select></label><label>Quantité<input name="qty" type="number" required min=".001" step=".001"></label><button>Transférer</button></form>':'<p>Ajoutez un livreur pour transférer du stock.</p>')+'</details>';
- }).join('')+'</section>');
- area.querySelectorAll('[data-stock] form').forEach(form=>form.onsubmit=async ev=>{
-  ev.preventDefault();const f=new FormData(form),b=form.querySelector('button'),p=products.find(p=>p.id===form.closest('details').dataset.stock);
-  if(b.disabled)return;b.disabled=true;
-  const args={p_tenant:tenant,p_product:p.id};
-  try{
-   if(form.hasAttribute('data-cost'))await db.rpc('platform_cost',{...args,p_cost:f.get('cost')===''?null:Math.round(Number(f.get('cost'))*100)});
-   else await db.rpc('platform_stock_move',{...args,p_qty:Number(f.get('qty'))*Number(f.get('direction')),p_driver:f.get('driver'),p_expected:p.quantity});
-   if(area.isConnected){notice('Enregistré.');await reload();}
-  }catch(err){notice(err.message);b.disabled=false;}
+ const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:3});
+ const money=n=>n==null?'À renseigner':euros(n);
+ const groups=new Map();
+ for(const row of stocks){
+  if(!groups.has(row.product_id))groups.set(row.product_id,[]);
+  groups.get(row.product_id).push(row);
+ }
+ const entries=products.map(p=>({p,...stockFigures(p,groups.get(p.id)||[])}));
+ const panel=area.querySelector('section');
+ panel.classList.add('inventory');
+ panel.innerHTML=`<h2>Catalogue et stock</h2>
+ <div class="owner-tools"><label>Rechercher un produit<input type="search" placeholder="Nom du produit"></label>
+ <label>Afficher<select id="inventory-filter"><option value="">Tous les produits</option><option value="empty">Rupture totale</option><option value="central">Dépôt vide</option><option value="unknown">Coût manquant</option><option value="loss">Vente à perte</option></select></label></div>
+ <div role="status" id="inventory-summary"></div><div id="inventory-list"></div>`;
+ const search=panel.querySelector('input'),filter=panel.querySelector('select');
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const summary=panel.querySelector('#inventory-summary'),list=panel.querySelector('#inventory-list');
+ const card=({p,total,drivers:held,margin})=>{
+  const balances=groups.get(p.id)||[];
+  const unit=p.cost_cents==null?null:p.price_cents-p.cost_cents;
+  const rate=unit!=null&&p.price_cents>0?' · '+fmt(Math.round(unit/p.price_cents*1000)/10)+' % du prix':'';
+  const options=people.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+fmt(balances.find(s=>s.driver_id===d.id)?.quantity||0)+' '+e(p.unit)+'</option>').join('');
+  return `<details data-stock="${e(p.id)}"><summary><strong>${e(p.name)}</strong> · ${total?fmt(total)+' '+e(p.unit):'Rupture'}
+  <small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
+  <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
+  <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
+  <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
+  <label>Coût unitaire (€)<input type="number" step=".01" min="0" name="cost" placeholder="Inconnu" value="${p.cost_cents==null?'':p.cost_cents/100}"></label>
+  <small>Les ventes passées conservent leur coût d’origine.</small><button>Enregistrer les tarifs</button></form>
+  <form data-action="adjust"><label>Stock du dépôt<select name="mode"><option value="receipt">Ajouter une entrée</option><option value="count">Corriger après comptage</option></select></label>
+  <label><span>Quantité à ajouter</span><input name="qty" type="number" required min=".001" step=".001"></label>
+  <label>Motif<input name="reason" maxlength="160" placeholder="Facultatif pour une entrée"></label><button>Valider le mouvement</button></form>
+  ${options?`<form data-action="move"><label>Livreur et stock actuel<select name="driver">${options}</select></label><label>Sens<select name="direction"><option value="1">Dépôt vers livreur</option><option value="-1">Retour au dépôt</option></select></label><label>Quantité<input name="qty" type="number" required min=".001" step=".001"></label><button>Transférer</button></form>`:'<p>Ajoutez un livreur pour transférer du stock.</p>'}
+  <button class="secondary" data-log>Historique des entrées, corrections et tarifs</button><div data-history></div></details>`;
+ };
+ list.innerHTML=entries.map(card).join('');
+ function filterRows(){
+  const q=norm(search.value),mode=filter.value;
+  let revenue=0,cost=0,missing=0,count=0;
+  entries.forEach((v,i)=>{
+   const p=v.p;
+   const show=norm(p.name).includes(q)&&(!mode||({empty:v.total===0,central:Number(p.quantity)===0,unknown:p.cost_cents==null,loss:p.cost_cents!=null&&p.price_cents<p.cost_cents})[mode]);
+   list.children[i].hidden=!show;
+   if(!show)return;
+   count++;revenue+=v.revenue;if(v.cost==null)missing++;else cost+=v.cost;
+  });
+  summary.innerHTML=count?`<p>${count} produit(s) · Dépôt et livreurs au tarif actuel</p><div class="metrics">${[['Valeur au coût',missing?null:cost],['Vente potentielle',revenue],['Marge potentielle',missing?null:revenue-cost]].map(([k,v])=>'<article class="metric"><small>'+k+'</small><strong>'+(v==null?'Inconnue':euros(v))+'</strong></article>').join('')}</div>`+(missing?'<p>Coût manquant pour '+missing+' produit(s) en stock.</p>':''):'<p>Aucun produit à afficher.</p>';
+ }
+ search.oninput=filter.onchange=filterRows;filterRows();
+ list.querySelectorAll('[data-stock]').forEach((el,i)=>{
+  const p=entries[i].p,base={p_tenant:tenant,p_product:p.id};
+  const action=(p_action,args={})=>db.rpc('platform_inventory',{...base,p_action,...args});
+  const adj=el.querySelector('[data-action=adjust]');
+  adj.elements.mode.onchange=()=>{
+   const count=adj.elements.mode.value==='count';
+   adj.querySelector('span').textContent=count?'Nouveau total compté au dépôt':'Quantité à ajouter';
+   adj.elements.qty.min=count?'0':'.001';adj.elements.qty.value='';adj.elements.reason.required=count;
+  };
+  el.querySelector('[data-log]').onclick=async()=>{
+   try{
+    const rows=await action('history');
+    el.querySelector('[data-history]').innerHTML=rows.map(r=>'<p>'+new Date(r.created_at).toLocaleString('fr-FR')+' · '+(r.kind==='pricing'?'Vente '+money(r.before_price)+' → '+money(r.after_price)+' · Coût '+money(r.before_cost)+' → '+money(r.after_cost):(r.kind==='receipt'?'Entrée':'Correction')+' · '+fmt(r.before_qty)+' → '+fmt(r.after_qty)+' '+e(p.unit))+(r.reason?' · '+e(r.reason):'')+'</p>').join('')||'<p>Aucune modification enregistrée.</p>';
+   }catch(err){notice(err.message);}
+  };
+  el.querySelectorAll('form').forEach(form=>form.onsubmit=async ev=>{
+   ev.preventDefault();const f=new FormData(form),b=form.querySelector('button'),qty=Number(f.get('qty'));
+   if(b.disabled)return;b.disabled=true;
+   try{
+    if(form.dataset.action==='pricing'){
+     const price=Math.round(Number(f.get('price'))*100),cost=f.get('cost')===''?null:Math.round(Number(f.get('cost'))*100);
+     if(cost!=null&&cost>price&&!confirm('Le prix de vente est inférieur au coût. Enregistrer quand même ?'))return;
+     await action('pricing',{p_price:price,p_cost:cost,p_old_price:p.price_cents,p_old_cost:p.cost_cents});
+    }else if(form.dataset.action==='adjust'){
+     if(f.get('mode')==='count'&&!confirm('Remplacer le stock du dépôt de '+p.name+' de '+fmt(p.quantity)+' par '+fmt(qty)+' '+p.unit+' ?'))return;
+     await action(f.get('mode'),{p_qty:qty,p_expected:p.quantity,p_reason:f.get('reason')});
+    }else await db.rpc('platform_stock_move',{...base,p_qty:qty*Number(f.get('direction')),p_driver:f.get('driver'),p_expected:p.quantity});
+    if(area.isConnected){notice('Enregistré.');await reload();}
+   }catch(err){notice(err.message);}finally{b.disabled=false;}
+  });
  });
 }
-
 async function ledger(area,tenant,notice){
  const labels={active:'En attente',assigned:'Affectée',delivered:'Livrée',in_delivery:'En livraison',cancelled:'Annulée',approve:'Accord client',start:'Départ',return:'Retour en attente',cancel:'Annulation',driver_start:'Départ du livreur',driver_handoff:'Remise signalée',collection:'Règlement complémentaire',cash:'Espèces',card:'Carte',credit:'Crédit',prepaid:'Prépayé'};
  const date=s=>new Date(s).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
