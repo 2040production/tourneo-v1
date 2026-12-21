@@ -10,8 +10,18 @@ export function ownerArea(area,tenants,tab,refresh,notice){
  if(tab==='billing'||tab==='companies'){
  area.innerHTML='<section class="panel"><div class="section-heading"><h2>Entreprises clientes</h2><button id="owner-new">Créer une entreprise</button></div>'+
  tenants.map(x=>'<div class="record"><strong>'+e(x.name)+'</strong><span>'+label(x.plan_code)+' · '+(x.status==='active'?'Active':'Suspendue')+'</span><button class="secondary" data-company="'+e(x.id)+'">Ouvrir la fiche</button></div>').join('')+'</section><div id="company-detail"></div>'+
- '<section class="panel" id="pending"></section><dialog><form><h2>Créer une entreprise</h2><label>Nom<input name="name" required maxlength="100"></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Formule<select name="plan">'+options('free')+'</select></label><label>E-mail du premier admin<input name="email" type="email" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><div class="actions"><button type="button" class="secondary" id="cancel">Annuler</button><button value="manual">Générer un lien privé</button><button value="email" class="secondary">Inviter par e-mail</button></div></form></dialog>';
- const d=area.querySelector('dialog');area.querySelector('#owner-new').onclick=()=>d.showModal();area.querySelector('#cancel').onclick=()=>d.close();
+ '<section class="panel" id="pending"></section><dialog><form><h2>Créer une entreprise</h2><label>Nom<input name="name" required maxlength="100"></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Formule<select name="plan">'+options('free')+'</select></label><label>E-mail du premier admin<input name="email" type="email" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><div class="actions"><button type="button" class="secondary" id="cancel">Annuler</button><button value="manual">Générer un lien privé</button><button value="email" hidden class="secondary">Inviter par e-mail</button></div></form></dialog>';
+ const d=area.querySelector('dialog');area.querySelector('#owner-new').onclick=()=>{
+  d.showModal();
+  const button=d.querySelector('[value=email]');
+  const hint=d.querySelector('small');
+  button.hidden=true;
+  hint.textContent='Le lien privé est réservé au compte vérifié du destinataire. Vérification du service e-mail…';
+  db.invite({checkOnly:true}).then(info=>{
+   button.hidden=info.ready!==true;
+   hint.textContent=button.hidden?'Envoi automatique indisponible. Transmettez le lien privé au destinataire.':'Le destinataire doit utiliser son adresse vérifiée.';
+  }).catch(()=>{hint.textContent='Envoi automatique indisponible. Transmettez le lien privé au destinataire.';});
+ };area.querySelector('#cancel').onclick=()=>d.close();
  const pending=area.querySelector('#pending');
  async function list(){
   try{
