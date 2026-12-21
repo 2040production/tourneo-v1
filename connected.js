@@ -7,6 +7,12 @@ export function openInvite(host,notice){
 }
 export async function openConnected(host,notice){
  clearInterval(openConnected.timer);
+ if(location.hash.startsWith('#suivi=')){
+  const token=location.hash.slice(7);
+  history.replaceState(null,'',location.pathname);
+  if(token.length!==72){host.textContent='Lien invalide.';return;}
+  conversation(host,token,null,notice);return;
+ }
  host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
  host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.login(f.get('email'),f.get('password'));await dashboard();}catch(err){notice(err.message);}};
  async function dashboard(tab='overview',chosen=''){
@@ -42,9 +48,11 @@ export async function openConnected(host,notice){
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
   if(['orders','tours','drivers'].includes(tab)){
-   const [records,catalog]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[]]);
+   const [records,catalog,balances]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[]]);
+   for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
    const methods={cash:'Espèces',card:'Carte',prepaid:'Déjà payé',credit:'À crédit'};
    const payment=r=>!r.lines?'':`<form data-finish="${e(r.id)}">
+    <label>Stock à déduire<select name="source"><option value="">Dépôt central</option><option value="${e(records.find(t=>t.id===r.tour_id)?.data.driver||'')}">Livreur de la tournée</option></select></label>
     <label>Mode de règlement<select name="method" required><option value="">Choisir</option>${Object.entries(methods).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')}</select></label>
     <label>Montant réglé (€)<input type="number" inputmode="decimal" name="paid" required min="0" step="0.01" max="${r.total_cents/100}" value="${(r.total_cents/100).toFixed(2)}"></label>
     <small>Enregistre le règlement et retire les articles du stock. Aucun débit bancaire.</small>
@@ -56,7 +64,7 @@ export async function openConnected(host,notice){
    const driver=t=>records.find(d=>d.kind==='driver'&&d.id===t.data.driver)?.name||'Livreur indisponible';
    const entries=records.filter(r=>r.kind===kind);
    const rows=entries.map(r=>{
-    const title='<strong>'+e(r.name)+'</strong>';
+    const title='<strong>'+e(r.name)+'</strong>'+(kind==='driver'?'':access(r));
     if(kind==='tour'){
      const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled');
      const done=list.filter(o=>o.status==='delivered');
@@ -106,6 +114,7 @@ export async function openConnected(host,notice){
      }catch(err){notice(err.message);select.disabled=false;select.onchange();}
     };
    });
+   bindSharing(area,chosen,notice);
    async function save(button,fn,args){
     if(button.disabled)return;
     button.disabled=true;
@@ -128,7 +137,7 @@ export async function openConnected(host,notice){
      ev.preventDefault();
      const amount=Math.round(paid.valueAsNumber*100);
      if(!confirm('Livrer '+order.name+' ? '+methods[method.value]+' · '+euros(amount)+' réglés, '+euros(order.total_cents-amount)+' restants.'))return;
-     void save(form.querySelector('button'),'platform_finish_order',{p_order:order.id,p_tour:order.tour_id,p_method:method.value,p_paid:amount});
+     void save(form.querySelector('button'),'platform_finish_from',{p_source:form.elements.source.value||null,p_order:order.id,p_tour:order.tour_id,p_method:method.value,p_paid:amount});
     };
    });
    const create=area.querySelector('#operation');
@@ -149,8 +158,33 @@ export async function openConnected(host,notice){
    };
    return;
   }
-  const [products,sales]=await Promise.all([db.listProducts(chosen),db.listSales(chosen)]);
-  if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Produits</small><strong>'+products.length+'</strong></article><article class="metric"><small>Lignes de vente</small><strong>'+sales.length+'</strong></article><article class="metric"><small>Chiffre des ventes</small><strong>'+euros(sales.reduce((n,s)=>n+Number(s.amount_cents),0))+'</strong></article></div>';return;}
+  if(tab==='overview'){
+   area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section>
+   <section class="panel"><h2>Ajouter une charge</h2><form id="expense"><label>Libellé<input name="label" required maxlength="100"></label><label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label><button>Enregistrer la charge</button></form></section>`;
+   const period=area.querySelector('#period'),form=area.querySelector('#expense'),box=area.querySelector('#report');
+   let seq=0,key=crypto.randomUUID();
+   async function load(){
+    const n=++seq;box.textContent='Chargement…';
+    try{
+     const r=await db.rpc('platform_report',{p_tenant:chosen,p_period:period.value});
+     if(n!==seq)return;
+     const metrics=[['Ventes',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Après charges',r.net],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
+     box.innerHTML='<p>'+Number(r.deliveries)+' livraisons terminées</p><div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'—':euros(value))+'</strong></article>').join('')+'</div>'+
+      (r.missing?'<p>Calcul incomplet pour '+Number(r.missing)+' lignes sans coût à la vente.</p>':'')+
+      (r.recent?.length?'<h3>Dernières charges</h3>'+r.recent.map(x=>'<p>'+new Date(x.created_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' · '+e(x.label)+' · '+euros(x.amount)+'</p>').join(''):'');
+    }catch(err){if(n===seq)box.textContent=err.message;}
+   }
+   period.onchange=load;
+   form.onsubmit=async ev=>{
+    ev.preventDefault();const f=new FormData(form),b=form.querySelector('button'),amount=Math.round(Number(f.get('amount'))*100);
+    if(b.disabled||!confirm('Enregistrer '+f.get('label')+' pour '+euros(amount)+' ?'))return;
+    b.disabled=true;
+    try{await db.rpc('platform_expense',{p_tenant:chosen,p_id:key,p_label:f.get('label'),p_amount:amount});key=crypto.randomUUID();form.reset();await load();notice('Charge enregistrée.');}
+    catch(err){notice(err.message);}finally{b.disabled=false;}
+   };
+   await load();return;
+  }
+  const products=await db.listProducts(chosen);
   if(tab==='design'){
    if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
@@ -179,9 +213,93 @@ export async function openConnected(host,notice){
   area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix (€)<input name="price" type="number" min="0" step=".01" required></label><button>Ajouter</button></form></section>'+
    '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
+  if(tab==='stock')await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_record_sale',{p_tenant:chosen,p_product:f.get('product'),p_qty:Number(f.get('qty'))});await dashboard(tab,chosen);notice('Vente enregistrée.');}catch(err){notice(err.message);}});
   area.querySelector('#importP')?.addEventListener('submit',async ev=>{ev.preventDefault();try{const rows=JSON.parse(new FormData(ev.target).get('rows'));await db.rpc('platform_import_products',{p_tenant:chosen,p_rows:rows});await dashboard(tab,chosen);notice('Import terminé.');}catch(err){notice(err.message);}});
  }
  // The login form invokes dashboard after authentication.
+}
+
+function access(r){
+ if(['closed','delivered','cancelled'].includes(r.status))return '';
+ return '<details class="share"><summary>Accès '+(r.kind==='tour'?'livreur':'client')+'</summary><p>Lien confidentiel valable 24 h. Un nouveau lien remplace le précédent.</p><button data-link="'+e(r.id)+'">Créer le lien</button><button class="secondary" data-revoke="'+e(r.id)+'">Révoquer</button><input readonly hidden aria-label="Lien confidentiel"></details>'+
+ (r.kind==='order'?'<details data-chat="'+e(r.id)+'"><summary>Discussion</summary><div></div></details>':'');
+}
+function conversation(box,token,order,notice){
+ let last='',busy=false,seq=0;
+ const read=(id,body)=>db.rpc('platform_visit',{p_token:token,p_order:id,p_body:body});
+ async function refresh(){
+  if(!box.isConnected||box.closest('details:not([open])'))return;
+  const n=++seq;
+  try{
+   const data=await read(order,null);
+   if(n!==seq||!box.isConnected)return;
+   const key=JSON.stringify(data.orders.map(o=>o.id));
+   if(last!==key){
+    last=key;
+    box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+(data.orders.length?data.orders.map(o=>'<section class="panel thread"><h2></h2><p></p><div role="log"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form></section>').join(''):'<p>Aucune livraison en cours.</p>');
+   }
+   data.orders.forEach((o,i)=>{
+    const card=box.querySelectorAll('.thread')[i],log=card.querySelector('[role=log]'),form=card.querySelector('form');
+    card.querySelector('h2').textContent=o.name;
+    card.querySelector('p').textContent=[o.address,({active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'})[o.status],...(o.lines||[]).map(l=>l.name+' × '+l.qty+' '+l.unit),o.total!=null?euros(o.total):''].filter(Boolean).join(' · ');
+    const html=o.messages.map(m=>'<p><b>'+e(m.author)+'</b> · '+new Date(m.sent_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'<br>'+e(m.body)+'</p>').join('');
+    if(log.dataset.last!==String(o.messages.at(-1)?.id)){log.innerHTML=html;log.dataset.last=String(o.messages.at(-1)?.id);log.scrollTop=log.scrollHeight;}
+    form.onsubmit=async ev=>{
+     ev.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim();
+     if(!body||busy)return;
+     busy=true;input.disabled=true;
+     try{await read(o.id,body);input.value='';await refresh();}
+     catch(err){notice(err.message);}
+     finally{busy=false;input.disabled=false;}
+    };
+   });
+  }catch(err){
+   if(n!==seq)return;
+   if([400,401,403].includes(err.status)){box.textContent=err.message;clearInterval(timer);}
+   else notice('Connexion interrompue. Nouvelle tentative automatique.');
+  }
+ }
+ const timer=setInterval(()=>{if(!box.isConnected||box.closest('details:not([open])'))clearInterval(timer);else if(!document.hidden&&!busy)void refresh();},6000);
+ void refresh();
+ return ()=>{++seq;clearInterval(timer);};
+}
+function bindSharing(area,tenant,notice){
+ area.querySelectorAll('.share button').forEach(button=>button.onclick=async()=>{
+  const create=!!button.dataset.link,scope=button.dataset.link||button.dataset.revoke;
+  if(!confirm(create?'Créer un accès de 24 h et invalider le précédent ?':'Révoquer cet accès ?'))return;
+  const input=button.parentElement.querySelector('input');
+  try{
+   const token=await db.rpc('platform_link',{p_tenant:tenant,p_scope:scope,p_create:create});
+   input.hidden=!create;input.value=create?location.origin+location.pathname+'#suivi='+token:'';
+   if(create){input.onclick=()=>input.select();input.select();}
+   notice(create?'Lien prêt à copier.':'Accès révoqué.');
+  }catch(err){notice(err.message);}
+ });
+ area.querySelectorAll('[data-chat]').forEach(d=>{
+  let stop;
+  d.ontoggle=()=>{stop?.();if(d.open)stop=conversation(d.querySelector('div'),null,d.dataset.chat,notice);};
+ });
+}
+async function stockPanel(area,tenant,products,reload,notice){
+ const [drivers,stocks]=await Promise.all([db.listOperations(tenant),db.driverStock(tenant)]);
+ if(!area.isConnected)return;
+ const people=drivers.filter(d=>d.kind==='driver'&&d.status==='active');
+ area.insertAdjacentHTML('beforeend','<section class="panel"><h2>Stocks livreurs et coûts</h2>'+products.map(p=>{
+ const rows=people.map(d=>({name:d.name,id:d.id,q:stocks.find(s=>s.driver_id===d.id&&s.product_id===p.id)?.quantity||0}));
+ return '<details data-stock="'+e(p.id)+'"><summary>'+e(p.name)+' · dépôt '+e(p.quantity)+' '+e(p.unit)+'</summary>'+
+ '<form data-cost><label>Coût unitaire (€) pour les prochaines ventes<input name="cost" type="number" step=".01" min="0" placeholder="Non renseigné" value="'+(p.cost_cents==null?'':p.cost_cents/100)+'"></label><button>Enregistrer le coût</button></form>'+
+ (rows.length?'<form data-move><label>Livreur et stock actuel<select name="driver">'+rows.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+e(d.q)+' '+e(p.unit)+'</option>').join('')+'</select></label><label>Sens<select name="direction"><option value="1">Dépôt vers livreur</option><option value="-1">Retour au dépôt</option></select></label><label>Quantité<input name="qty" type="number" required min=".001" step=".001"></label><button>Transférer</button></form>':'<p>Ajoutez un livreur pour transférer du stock.</p>')+'</details>';
+ }).join('')+'</section>');
+ area.querySelectorAll('[data-stock] form').forEach(form=>form.onsubmit=async ev=>{
+  ev.preventDefault();const f=new FormData(form),b=form.querySelector('button'),p=products.find(p=>p.id===form.closest('details').dataset.stock);
+  if(b.disabled)return;b.disabled=true;
+  const args={p_tenant:tenant,p_product:p.id};
+  try{
+   if(form.hasAttribute('data-cost'))await db.rpc('platform_cost',{...args,p_cost:f.get('cost')===''?null:Math.round(Number(f.get('cost'))*100)});
+   else await db.rpc('platform_stock_move',{...args,p_qty:Number(f.get('qty'))*Number(f.get('direction')),p_driver:f.get('driver'),p_expected:p.quantity});
+   if(area.isConnected){notice('Enregistré.');await reload();}
+  }catch(err){notice(err.message);b.disabled=false;}
+ });
 }

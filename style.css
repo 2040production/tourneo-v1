@@ -209,3 +209,11 @@ body.auth-screen main.signup-wide{width:min(1160px,100%);margin-top:clamp(16px,5
 label.no-recovery,.no-recovery{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.55;border:1px solid #826340;background:#32291f;color:#ffdea6;padding:12px;border-radius:12px;margin:0}
 label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top:3px}
 .auth-screen form{min-width:0}.identity-fields small{overflow-wrap:anywhere}
+
+#connected-area article,.thread{overflow-wrap:anywhere;min-width:0}
+#connected-area article:not(.metric){padding:18px 0;border-bottom:1px solid var(--border)}
+#connected-area details,.thread form,#connected-area article form{margin:14px 0}
+#connected-area summary{padding:12px 0;cursor:pointer;color:var(--accent);font-weight:650}
+.thread [role=log]{max-height:300px;overflow:auto;white-space:pre-wrap}
+.thread [role=log] p{padding:10px 14px;border-radius:12px;background:var(--bg)}
+@media(max-width:650px){#connected-area article button,#connected-area details button,.thread button{width:100%;margin:5px 0;min-height:48px}#content input,#content textarea,#content select{min-width:0;font-size:16px;max-width:100%}.thread{padding:14px}.thread .panel{padding:8px}}

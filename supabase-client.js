@@ -52,3 +52,5 @@ export const listProducts=id=>request('/rest/v1/platform_products?select=*&tenan
 export const listSales=id=>request('/rest/v1/platform_sales?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc');
 
 export const publicShop=slug=>request('/rest/v1/rpc/platform_public_shop',{p_slug:slug},false);
+
+export const driverStock=id=>request('/rest/v1/platform_driver_stock?select=*&tenant_id=eq.'+encodeURIComponent(id));
