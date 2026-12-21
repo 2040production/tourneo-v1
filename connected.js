@@ -291,8 +291,13 @@ function conversation(box,token,order,notice,tenant){
   if(!box.isConnected||box.closest('details:not([open])'))return;
   const n=++seq;
   try{
-   const data=await read(order,null);
+   const data=await (token?db.rpc('platform_tracking',{p_token:token}):read(order,null));
    if(n!==seq||!box.isConnected)return;
+   if(token&&['delivered','cancelled'].includes(data.final)){
+    clearInterval(timer);activeGPS?.stop();
+    box.innerHTML='<section class="panel"><h1>'+(data.final==='delivered'?'Commande livrée':'Commande annulée')+'</h1><p>Le suivi est terminé et la discussion est fermée.</p></section>';
+    return;
+   }
    const key=JSON.stringify(data.orders.map(o=>o.id));
    const driver=data.role==='Livreur';
    if(last!==key){
@@ -345,17 +350,26 @@ function conversation(box,token,order,notice,tenant){
      }
     }
     seen.set(o.id,marker);
+    if(data.role==='Client')customerProgress(card,o,refresh);
+    else{
     card.querySelector('h2').textContent=o.name;
     card.querySelector('p').textContent=[o.address,({active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'})[o.status],...(o.lines||[]).map(l=>l.name+' × '+l.qty+' '+l.unit),o.total!=null?euros(o.total):''].filter(Boolean).join(' · ');
-    const html=o.messages.map(m=>'<p><b>'+e(m.author)+'</b> · '+new Date(m.sent_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'<br>'+e(m.body)+'</p>').join('');
-    if(log.dataset.last!==String(o.messages.at(-1)?.id)){log.innerHTML=html;log.dataset.last=String(o.messages.at(-1)?.id);log.scrollTop=log.scrollHeight;}
+    }
+    const html=o.messages.map(m=>'<p class="chat-bubble '+(m.author===data.role?'mine':'')+'"><b>'+e(m.author)+'</b> · '+new Date(m.sent_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'<br>'+e(m.body)+'</p>').join('');
+    if(log.dataset.last!==String(marker)){
+     const follow=!log.dataset.last||log.scrollHeight-log.scrollTop-log.clientHeight<60||latest?.author===data.role;
+     const top=log.scrollTop;
+     log.innerHTML=html||'<small>Aucun message pour le moment.</small>';log.dataset.last=String(marker);
+     log.scrollTop=follow?log.scrollHeight:top;
+    }
     form.onsubmit=async ev=>{
      ev.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim();
      if(!body||busy)return;
      busy=true;input.disabled=true;
+     const send=form.querySelector('button');send.disabled=true;send.textContent='Envoi…';
      try{await read(o.id,body);input.value='';drafts.delete(o.id);await refresh();}
      catch(err){notice(err.message);}
-     finally{busy=false;input.disabled=false;}
+     finally{busy=false;input.disabled=false;send.disabled=false;send.textContent="Envoyer";}
     };
    });
    if(driver)driverBoard(box,data.orders,data.dispatch,refresh);
@@ -363,10 +377,14 @@ function conversation(box,token,order,notice,tenant){
    if(n!==seq)return;
    const sync=box.querySelector('[data-sync]');
    if(sync)sync.textContent='Connexion interrompue · données à vérifier';
-   if([400,401,403].includes(err.status)){if(token)activeGPS?.stop();box.textContent=err.message;clearInterval(timer);}
-   else notice('Connexion interrompue. Nouvelle tentative automatique.');
+   if([400,401,403,404].includes(err.status)){if(token)activeGPS?.stop();box.textContent=err.message;clearInterval(timer);}
+   else{
+    if(token&&!last)box.textContent='Suivi indisponible. Nouvelle tentative automatique…';
+    notice('Connexion interrompue. Nouvelle tentative automatique.');
+   }
   }
  }
+ if(token)box.textContent='Chargement du suivi…';
  const timer=setInterval(()=>{if(!box.isConnected||box.closest('details:not([open])'))clearInterval(timer);else if((alerts||!document.hidden)&&!busy)void refresh();},6000);
  void refresh();
  return ()=>{++seq;clearInterval(timer);};
@@ -908,4 +926,33 @@ function trackDispatch(panel,records,tenant,refresh){
   finally{pending=false;}
  }
  const timer=setInterval(tick,6000);
+}
+
+function customerProgress(card,o,refresh){
+ let header=card.querySelector('.customer-progress');
+ if(!header){
+  card.classList.add('customer-thread');
+  card.querySelector('h2').textContent='Ma commande';
+  card.querySelector('p').remove();
+  header=document.createElement('div');header.className='customer-progress';
+  header.innerHTML=`<div data-stage aria-live="polite"></div><ol aria-label="Suivi de la commande"></ol>
+   <div data-basket></div><div class="sync-line"><small data-sync></small><button type="button" class="secondary">Actualiser</button></div>
+   <h3>Discussion</h3><small>Les messages sont partagés avec le commerce et le livreur.</small>`;
+  card.querySelector('h2').after(header);
+  header.querySelector('button').onclick=()=>void refresh();
+  const field=card.querySelector('textarea');field.parentElement.firstChild.textContent='Votre message';field.placeholder='Écrire à l’équipe…';field.rows=2;
+ }
+ const current=o.handoff?3:o.status==='in_delivery'?2:o.status==='assigned'&&o.approved?1:0;
+ const stage=o.handoff?'Remise signalée par le livreur. Le commerce doit encore la valider.':o.status==='in_delivery'?'Votre commande est en route.':!o.approved?'Commande reçue. Le commerce doit encore enregistrer votre accord.':o.status==='assigned'?'Livreur affecté. Départ en attente.':'Accord enregistré. Recherche d’un livreur.';
+ const status=header.querySelector('[data-stage]');
+ if(status.textContent!==stage){
+  status.textContent=stage;
+  header.querySelector('ol').innerHTML=['Reçue','Affectée','En route','Remise signalée'].map((name,i)=>'<li '+(i===current?'aria-current="step"':i<current?'class="passed"':'')+'>'+name+'</li>').join('');
+ }
+ const basket=header.querySelector('[data-basket]'),key=JSON.stringify([o.lines,o.total]);
+ if(basket.dataset.key!==key){
+  basket.dataset.key=key;
+  basket.innerHTML=(o.lines?.length?'<details><summary>Articles ('+o.lines.length+')</summary>'+o.lines.map(l=>'<div class="item-line"><span>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+'</span><strong>'+euros(l.amount)+'</strong></div>').join('')+'</details>':'')+(o.total==null?'':'<div class="item-line"><strong>Total de la commande</strong><strong>'+euros(o.total)+'</strong></div>');
+ }
+ header.querySelector('[data-sync]').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR');
 }
