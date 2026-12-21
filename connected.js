@@ -225,9 +225,9 @@ export async function openConnected(host,notice){
 function access(r){
  if(['closed','delivered','cancelled'].includes(r.status))return '';
  return '<details class="share"><summary>Accès '+(r.kind==='tour'?'livreur':'client')+'</summary><p>Lien confidentiel valable 24 h. Un nouveau lien remplace le précédent.</p><button data-link="'+e(r.id)+'">Créer le lien de consultation</button>'+(r.kind==='tour'?'<button data-drive="'+e(r.id)+'">Autoriser départ et remise</button>':'')+'<button class="secondary" data-revoke="'+e(r.id)+'">Révoquer</button><input readonly hidden aria-label="Lien confidentiel"></details>'+
- (r.kind==='order'?'<details data-chat="'+e(r.id)+'"><summary>Discussion</summary><div></div></details>':'');
+ (r.kind==='order'?'<details data-chat="'+e(r.id)+'"><summary>Discussion et suivi GPS</summary><div></div></details>':'');
 }
-function conversation(box,token,order,notice){
+function conversation(box,token,order,notice,tenant){
  let last='',busy=false,seq=0,alerts=false;
  const seen=new Map(),drafts=new Map();
  const read=(id,body)=>db.rpc('platform_visit',{p_token:token,p_order:id,p_body:body});
@@ -240,6 +240,7 @@ function conversation(box,token,order,notice){
    const key=JSON.stringify(data.orders.map(o=>o.id));
    if(last!==key){
     box.querySelectorAll('textarea').forEach(t=>drafts.set(t.dataset.order,t.value));
+    if(token)activeGPS?.stop();
     last=key;
     box.innerHTML=(token?'<h1>Espace '+e(data.role)+'</h1>':'')+'<button class="secondary" data-alert>Activer les alertes</button>'+(data.orders.length?data.orders.map(o=>'<section class="panel thread"><h2></h2><p></p><div role="log"></div><div class="route-tools"></div><form><label>Message partagé avec l’équipe, le client et le livreur<textarea required maxlength="1000"></textarea></label><button>Envoyer</button></form></section>').join(''):'<p>Aucune livraison en cours.</p>');
    }
@@ -251,6 +252,9 @@ function conversation(box,token,order,notice){
      if(alerts&&'Notification' in window&&Notification.permission==='default'){
       try{await Notification.requestPermission();}catch{}
      }
+     if(alerts&&'serviceWorker' in navigator&&location.pathname.startsWith('/tourneo-v1/')){
+      try{await navigator.serviceWorker.register('./alerts.js',{scope:'./'});}catch{}
+     }
      alert.textContent=alerts?'Désactiver les alertes':'Activer les alertes';
      notice(alerts?'Alertes actives tant que cette discussion reste ouverte.':'Alertes désactivées.');
     };
@@ -260,11 +264,13 @@ function conversation(box,token,order,notice){
     const input=form.querySelector('textarea');
     if(!input.dataset.order){input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
     if(data.role==='Livreur')driverTools(card,o,token,data.dispatch,refresh,notice);
+    if(tenant&&o.status==='in_delivery'&&!o.handoff)void showLocation(card.querySelector('.route-tools'),tenant,o.id);
+    else if(tenant)card.querySelector('.route-tools').replaceChildren();
     const latest=o.messages.at(-1),marker=latest?.id||0;
     if(seen.has(o.id)&&seen.get(o.id)!==marker&&latest&&latest.author!==data.role){
      notice('Nouveau message dans la discussion.');
      if(alerts&&'Notification' in window&&Notification.permission==='granted'){
-      try{new Notification('TOURNEO',{body:'Nouveau message de livraison',tag:'tourneo-message'});}catch{}
+      void mobileAlert();
      }
     }
     seen.set(o.id,marker);
@@ -283,7 +289,7 @@ function conversation(box,token,order,notice){
    });
   }catch(err){
    if(n!==seq)return;
-   if([400,401,403].includes(err.status)){box.textContent=err.message;clearInterval(timer);}
+   if([400,401,403].includes(err.status)){if(token)activeGPS?.stop();box.textContent=err.message;clearInterval(timer);}
    else notice('Connexion interrompue. Nouvelle tentative automatique.');
   }
  }
@@ -306,7 +312,7 @@ function bindSharing(area,tenant,notice){
  });
  area.querySelectorAll('[data-chat]').forEach(d=>{
   let stop;
-  d.ontoggle=()=>{stop?.();if(d.open)stop=conversation(d.querySelector('div'),null,d.dataset.chat,notice);};
+  d.ontoggle=()=>{stop?.();if(d.open)stop=conversation(d.querySelector('div'),null,d.dataset.chat,notice,tenant);};
  });
 }
 async function stockPanel(area,tenant,products,reload,notice){
@@ -378,6 +384,7 @@ function driverTools(card,o,token,allowed,refresh,notice){
  const tools=card.querySelector('.route-tools');
  const signature=JSON.stringify([o.address,o.status,o.approved,o.handoff,allowed]);
  if(tools.dataset.state===signature)return;
+ if(activeGPS&&tools.contains(activeGPS.button))activeGPS.stop();
  tools.dataset.state=signature;tools.replaceChildren();
  if(o.address){
   const link=document.createElement('a');
@@ -400,4 +407,81 @@ function driverTools(card,o,token,allowed,refresh,notice){
   }catch(err){notice(err.message);button.disabled=false;}
  };
  tools.append(button);
+ if(!start)gpsControls(tools,token,o.id,notice);
+}
+
+let activeGPS=null;
+function gpsControls(tools,token,id,notice){
+ const toggle=document.createElement('button'),state=document.createElement('small');
+ toggle.className='secondary';toggle.dataset.gps='';
+ toggle.textContent='Partager ma position avec le commerce';
+ state.textContent='Facultatif · uniquement pendant cette livraison, écran ouvert.';
+ tools.append(toggle,state);
+ toggle.onclick=()=>{
+  if(activeGPS?.button===toggle){activeGPS.stop();return;}
+  if(!navigator.geolocation)return notice('GPS indisponible sur cet appareil.');
+  if(!confirm('Autoriser le commerce à consulter votre position pour cette livraison ? Le partage s’arrête si vous quittez la page.'))return;
+  activeGPS?.stop();
+  let stopped=false,interval,writing=Promise.resolve(),pending=false;
+  const send=c=>db.rpc('platform_locate',{p_token:token,p_order:id,p_lat:c?Number(c.latitude.toFixed(4)):null,p_lng:c?Number(c.longitude.toFixed(4)):null,p_accuracy:c?Math.ceil(c.accuracy):null});
+  function stop(){
+   if(stopped)return;
+   stopped=true;clearInterval(interval);activeGPS=null;
+   document.removeEventListener('visibilitychange',hidden);
+   window.removeEventListener('pagehide',stop);
+   toggle.textContent='Partager ma position avec le commerce';
+   state.textContent='Partage arrêté.';
+   void writing.catch(()=>{}).then(()=>send(null)).catch(()=>{state.textContent='Partage arrêté. Dernière position visible jusqu’à une minute.';});
+  }
+  function hidden(){if(document.hidden)stop();}
+  function tick(){
+   if(stopped)return;
+   if(document.hidden||!toggle.isConnected)return stop();
+   if(pending)return;
+   pending=true;
+   navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(stopped)return;
+    if(document.hidden||!toggle.isConnected)return stop();
+    writing=send(coords);
+    writing.then(()=>{if(!stopped)state.textContent='Position envoyée à '+new Date().toLocaleTimeString('fr-FR');})
+     .catch(()=>{stop();notice('Partage GPS interrompu.');}).finally(()=>{pending=false;});
+   },()=>{if(!stopped){stop();notice('Position indisponible. Vérifiez les autorisations GPS.');}},
+   {maximumAge:5000,timeout:12000,enableHighAccuracy:true});
+  }
+  activeGPS={stop,button:toggle};
+  document.addEventListener('visibilitychange',hidden);
+  window.addEventListener('pagehide',stop);
+  toggle.textContent='Arrêter le partage GPS';state.textContent='Localisation en cours…';
+  interval=setInterval(tick,20000);tick();
+ };
+}
+async function showLocation(target,tenant,id){
+ const n=target.dataset.query=crypto.randomUUID();
+ try{
+  const point=await db.rpc('platform_location',{p_tenant:tenant,p_order:id});
+  if(!target.isConnected||target.dataset.query!==n)return;
+  clearTimeout(target.expiry);
+  target.textContent='Aucune position récente.';
+  if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng))return;
+  const remaining=60000-(Date.now()-Date.parse(point.seen));
+  if(!(remaining>0))return;
+  const a=document.createElement('a');
+  a.target='_blank';a.rel='noopener noreferrer';
+  a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(point.lat+','+point.lng);
+  a.textContent='Voir dans Google Maps · '+new Date(point.seen).toLocaleTimeString('fr-FR')+' · précision GPS '+point.accuracy+' m';
+  target.replaceChildren(a);
+  target.expiry=setTimeout(()=>{target.textContent='Position expirée.';},Math.min(60000,remaining));
+ }catch{target.textContent='Position indisponible.';}
+}
+async function mobileAlert(){
+ const opts={body:'Nouveau message de livraison',tag:'tourneo-message'};
+ try{
+  if('serviceWorker' in navigator&&location.pathname.startsWith('/tourneo-v1/')){
+   const reg=await navigator.serviceWorker.getRegistration('/tourneo-v1/');
+   if(reg?.active&&new URL(reg.active.scriptURL).pathname==='/tourneo-v1/alerts.js'){
+    await reg.showNotification('TOURNEO',opts);return;
+   }
+  }
+  new Notification('TOURNEO',opts);
+ }catch{}
 }
