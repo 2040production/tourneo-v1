@@ -54,5 +54,10 @@ export const listSales=id=>request('/rest/v1/platform_sales?select=*&tenant_id=e
 export const publicShop=slug=>request('/rest/v1/rpc/platform_public_shop',{p_slug:slug},false);
 
 export const driverStock=id=>request('/rest/v1/platform_driver_stock?select=*&tenant_id=eq.'+encodeURIComponent(id));
-
 export const register=(email,password)=>request('/auth/v1/signup?redirect_to='+encodeURIComponent('https://2040production.github.io/tourneo-v1/'),{email,password},false);
+
+export async function ownRole(id){
+ const rows=await request('/rest/v1/platform_members?select=role&tenant_id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(session.user.id));
+ if(!rows.length)throw Error('Accès à cette entreprise indisponible.');
+ return rows[0].role;
+}

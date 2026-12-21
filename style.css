@@ -225,3 +225,10 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 #entries article{padding-block:18px}
 #entries .actions{flex-wrap:wrap}
 #content button[data-alert]{min-height:46px}
+
+.owner-tools,.owner-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:end}
+.owner-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center;padding:16px 0;border-top:1px solid #8794ad40;overflow-wrap:anywhere}
+.owner-row small{display:block;margin-top:6px;line-height:1.5}
+.owner-directory :is(input,select,button){min-height:44px;max-width:100%}
+.owner-directory [hidden],#pending[hidden]{display:none}
+@media(max-width:680px){.owner-tools,.owner-row{grid-template-columns:minmax(0,1fr);gap:10px}.owner-directory :is(input,select,button){width:100%;font-size:16px}.owner-directory .section-heading{flex-wrap:wrap}.owner-directory #company-detail .panel{padding:12px;overflow-wrap:anywhere}}

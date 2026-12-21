@@ -3,13 +3,31 @@ import {escapeHtml as e,euros} from './experience.js';
 const plans=[['free','Gratuit'],['premium','Premium']];
 const label=p=>plans.find(x=>x[0]===p)?.[1]||p;
 const options=p=>plans.map(([v,l])=>'<option value="'+v+'" '+(v===p?'selected':'')+'>'+l+'</option>').join('');
-export function ownerArea(area,tenants,tab,refresh,notice){
- let selected='';
+const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const dateLabel=date=>date.split('-').reverse().join('/');
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
+export function companyRows(tenants,billing,query,filter,day=today()){
+ const rows=tenants.filter(t=>{
+  if(billing && !(Number(t.monthly_cents)>0))return false;
+  if(!fold(t.name+' '+t.slug).includes(fold(query)))return false;
+  if(filter==='late')return t.next_due<day;
+  if(filter==='today')return t.next_due===day;
+  if(filter==='future')return t.next_due>day;
+  return !filter||t.status===filter||t.plan_code===filter;
+ });
+ return billing?rows.sort((a,b)=>a.next_due.localeCompare(b.next_due)):rows;
+}
+export function ownerArea(area,tenants,tab,refresh,notice,state={}){
+ const billing=tab==='billing';
+ let selected=state.selected||'',query=state.query||'',filter=state.filter||'';
+ const reload=()=>refresh({selected,query,filter});
  const render=()=>{
  const t=tenants.find(x=>x.id===selected);
  if(tab==='billing'||tab==='companies'){
- area.innerHTML='<section class="panel"><div class="section-heading"><h2>Entreprises clientes</h2><button id="owner-new">Créer une entreprise</button></div>'+
- tenants.map(x=>'<div class="record"><strong>'+e(x.name)+'</strong><span>'+label(x.plan_code)+' · '+(x.status==='active'?'Active':'Suspendue')+'</span><button class="secondary" data-company="'+e(x.id)+'">Ouvrir la fiche</button></div>').join('')+'</section><div id="company-detail"></div>'+
+ area.innerHTML='<section class="panel owner-directory"><div class="section-heading"><h2>'+(billing?'Mensualités':'Entreprises clientes')+'</h2><button id="owner-new" '+(billing?'hidden':'')+'>Créer une entreprise</button></div>'+
+ '<div class="owner-tools"><label>Rechercher<input id="company-search" type="search" placeholder="Nom ou adresse courte"></label><label>Filtrer<select id="company-filter"><option value="">Toutes les entreprises'+(billing?' payantes':'')+'</option>'+
+ (billing?'<option value="late">Échéance dépassée</option><option value="today">Aujourd’hui</option><option value="future">À venir</option>':'<option value="active">Actives</option><option value="suspended">Suspendues</option><option value="free">Gratuit</option><option value="premium">Premium</option>')+
+ '</select></label></div><p role="status" id="company-count"></p><div id="company-detail"></div><div id="company-list"></div></section>'+
  '<section class="panel" id="pending"></section><dialog><form><h2>Créer une entreprise</h2><label>Nom<input name="name" required maxlength="100"></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Formule<select name="plan">'+options('free')+'</select></label><label>E-mail du premier admin<input name="email" type="email" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><div class="actions"><button type="button" class="secondary" id="cancel">Annuler</button><button value="manual">Générer un lien privé</button><button value="email" hidden class="secondary">Inviter par e-mail</button></div></form></dialog>';
  const d=area.querySelector('dialog');area.querySelector('#owner-new').onclick=()=>{
   d.showModal();
@@ -33,7 +51,8 @@ export function ownerArea(area,tenants,tab,refresh,notice){
    });
   }catch(err){pending.textContent=err.message;}
  }
- void list();
+ pending.hidden=billing;
+ if(!billing)void list();
  const form=d.querySelector('form');
  form.insertAdjacentHTML('beforeend','<small>Le lien privé est réservé au compte vérifié du destinataire. La distribution automatique des e-mails reste à confirmer.</small>');
  form.onsubmit=async ev=>{
@@ -55,16 +74,42 @@ export function ownerArea(area,tenants,tab,refresh,notice){
   }catch(err){notice(err.message);}
   finally{delete form.dataset.busy;d.querySelectorAll('button').forEach(b=>b.disabled=false);}
  };
- area.querySelectorAll('[data-company]').forEach(b=>b.onclick=async()=>{selected=b.dataset.company;await detail();});
+ const search=area.querySelector('#company-search'),select=area.querySelector('#company-filter');
+ search.value=query;select.value=filter;
+ function draw(){
+  const day=today(),rows=companyRows(tenants,billing,query,filter,day);
+  area.querySelector('#company-count').textContent=rows.length?rows.length+' entreprise'+(rows.length>1?'s':'')+(billing?' · Mensualités affichées '+euros(rows.reduce((sum,x)=>sum+Number(x.monthly_cents),0)):''):'Aucune entreprise pour cette sélection.';
+  const list=area.querySelector('#company-list');
+  list.innerHTML=rows.map(x=>{
+   const due=x.next_due<day?'Échéance dépassée':x.next_due===day?'Échéance aujourd’hui':'Prochaine échéance';
+   return '<div class="owner-row"><div><strong>'+e(x.name)+'</strong><small>'+e(x.slug)+' · '+e(label(x.plan_code))+' · '+(x.status==='active'?'Active':'Suspendue')+'</small></div><div>'+
+    (billing?'<b>'+euros(x.monthly_cents)+'</b><small>'+due+' · '+dateLabel(x.next_due)+'</small>':(x.shop_enabled?'Boutique activée':'Boutique désactivée'))+
+    '</div><button class="secondary" data-company="'+e(x.id)+'">Ouvrir la fiche</button></div>';
+  }).join('');
+  list.querySelectorAll('[data-company]').forEach(b=>b.onclick=()=>{selected=b.dataset.company;void detail();area.querySelector('#company-detail').scrollIntoView({block:'nearest'});});
+ }
+ function reset(){selected='';area.querySelector('#company-detail').replaceChildren();draw();}
+ search.oninput=()=>{query=search.value;reset();};
+ select.onchange=()=>{filter=select.value;reset();};
+ draw();
  if(t)void detail();
  }
  };
  async function detail(){
  const t=tenants.find(x=>x.id===selected),box=area.querySelector('#company-detail');if(!t||!box)return;
- box.innerHTML='<section class="panel"><h2>'+e(t.name)+'</h2><form id="manage"><label>Formule<select name="plan">'+options(t.plan_code)+'</select></label><label>Accès<select name="status"><option value="active" '+(t.status==='active'?'selected':'')+'>Actif</option><option value="suspended" '+(t.status==='suspended'?'selected':'')+'>Suspendu</option></select></label><label class="check"><input name="shop" type="checkbox" '+(t.shop_enabled?'checked':'')+'> Boutique activée</label><button>Enregistrer</button></form><p>Prochaine échéance · '+e(t.next_due)+'</p><button id="confirm-pay">Confirmer la mensualité · '+euros(t.monthly_cents)+'</button><h3>Historique des paiements</h3><div id="history">Chargement…</div></section>';
- box.querySelector('#manage').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_owner_manage',{p_id:t.id,p_plan:f.get('plan'),p_status:f.get('status'),p_shop:f.has('shop')});notice('Entreprise mise à jour.');await refresh();}catch(err){notice(err.message);}};
- box.querySelector('#confirm-pay').onclick=async()=>{try{await db.rpc('platform_owner_payment',{p_id:t.id,p_period:t.next_due});notice('Mensualité confirmée.');await refresh();}catch(err){notice(err.message);}};
- try{const rows=await db.listPayments(t.id);box.querySelector('#history').innerHTML=rows.map(p=>'<div class="record"><span>'+e(p.period)+'</span><b>'+euros(p.amount_cents)+'</b></div>').join('')||'<p>Aucun paiement confirmé.</p>';}catch(err){notice(err.message);}
+ box.innerHTML='<section class="panel"><h2>'+e(t.name)+'</h2><button type="button" class="secondary" id="dismiss-company">Fermer la fiche</button><form id="manage"><label>Formule<select name="plan">'+options(t.plan_code)+'</select></label><label>Accès<select name="status"><option value="active" '+(t.status==='active'?'selected':'')+'>Actif</option><option value="suspended" '+(t.status==='suspended'?'selected':'')+'>Suspendu</option></select></label><label class="check"><input name="shop" type="checkbox" '+(t.shop_enabled?'checked':'')+'> Boutique activée</label><button>Enregistrer</button></form><p>Prochaine échéance · '+dateLabel(t.next_due)+'</p><button id="confirm-pay">Confirmer la mensualité · '+euros(t.monthly_cents)+'</button><h3>Historique des paiements</h3><div id="history">Chargement…</div></section>';
+ box.querySelector('#dismiss-company').onclick=()=>{reset();search.focus();};
+ const pay=box.querySelector('#confirm-pay'),history=box.querySelector('#history');
+ if(!(Number(t.monthly_cents)>0)){pay.previousElementSibling.remove();pay.remove();}
+ const controls=box.querySelectorAll('button');
+ const busy=value=>controls.forEach(b=>b.disabled=value);
+ box.querySelector('#manage').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);
+ if(t.status==='active'&&f.get('status')==='suspended'&&!confirm('Suspendre l’accès de '+t.name+' ?'))return;
+ busy(true);try{await db.rpc('platform_owner_manage',{p_id:t.id,p_plan:f.get('plan'),p_status:f.get('status'),p_shop:f.has('shop')});notice('Entreprise mise à jour.');await reload();}catch(err){notice(err.message);}finally{busy(false);}};
+ pay.onclick=async()=>{
+ if(!confirm('Confirmer la réception de '+euros(t.monthly_cents)+' pour '+t.name+' (échéance du '+dateLabel(t.next_due)+') ? Aucun prélèvement ne sera effectué.'))return;
+ busy(true);try{await db.rpc('platform_owner_payment',{p_id:t.id,p_period:t.next_due});notice('Mensualité confirmée.');await reload();}catch(err){notice(err.message);}finally{busy(false);}};
+ try{const rows=await db.listPayments(t.id);history.innerHTML=rows.map(p=>'<div class="record"><span>'+dateLabel(p.period)+'</span><b>'+euros(p.amount_cents)+'</b></div>').join('')||'<p>Aucun paiement confirmé.</p>';}catch(err){history.textContent='Historique indisponible.';notice(err.message);}
  }
  render();
 }

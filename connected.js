@@ -14,13 +14,13 @@ export async function openConnected(host,notice){
   conversation(host,token,null,notice);return;
  }
  host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
- const invitation=new URLSearchParams(location.hash.slice(1)).get('entreprise');
+ const params=new URLSearchParams(location.hash.slice(1)),team=params.has('equipe'),invitation=params.get(team?'equipe':'entreprise');
  const loginForm=host.querySelector('form');
  if(invitation){
   history.replaceState(null,'',location.pathname);
   if(!/^[a-f0-9-]{72}$/.test(invitation)){host.textContent='Invitation invalide.';return;}
-  host.querySelector('h1').textContent='Invitation commerçant';
-  loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’adresse vérifiée de votre invitation. Vous pourrez consulter la formule avant de confirmer.</p>');
+  host.querySelector('h1').textContent=team?'Invitation collaborateur':'Invitation commerçant';
+  loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’adresse vérifiée de votre invitation. Vérifiez le nom de l’entreprise avant de confirmer.</p>');
   loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
  }
  loginForm.onsubmit=async ev=>{
@@ -38,20 +38,21 @@ export async function openConnected(host,notice){
    }
    await db.login(email,password);
    if(invitation){
-    const accept=p_confirm=>db.rpc('platform_accept_invite',{p_token:invitation,p_confirm});
+    const accept=p_confirm=>db.rpc(team?'platform_join_team':'platform_accept_invite',{p_token:invitation,p_confirm});
     const info=await accept(false);
-    if(!confirm('Administrer '+info.name+' · '+planLabel(info.plan)+' · '+euros(info.fee)+' par mois ?')){db.logout();return;}
+    if(!confirm(team?'Rejoindre '+info.name+' comme collaborateur ?':'Administrer '+info.name+' · '+planLabel(info.plan)+' · '+euros(info.fee)+' par mois ?')){db.logout();return;}
     const created=await accept(true);
     await dashboard('overview',created.id);
    }else await dashboard();
   }catch(err){db.logout();notice(err.message);}
   finally{delete loginForm.dataset.busy;loginForm.querySelectorAll('button').forEach(b=>b.disabled=false);}
  };
- async function dashboard(tab='overview',chosen=''){
+ async function dashboard(tab='overview',chosen='',ownerState={}){
   const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
-  const items=operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette']];
-  if(!items.some(x=>x[0]===tab))tab='overview';
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
+  const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
+  const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
+  if(!items.some(x=>x[0]===tab))tab=items[0][0];
   clearInterval(openConnected.timer);
   if(!operator&&chosen){
    openConnected.timer=setInterval(async()=>{
@@ -70,8 +71,8 @@ export async function openConnected(host,notice){
   host.querySelector('#logout').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
   const area=host.querySelector('#connected-area');
   if(operator){
-   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Payé</small><strong>'+euros(tenants.filter(t=>t.paid).reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
-   if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,()=>dashboard(tab,chosen),notice);return;}
+   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
+   if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
    else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" type="email" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
    area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
    area.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const t=tenants.find(t=>t.id===b.dataset.id);try{await db.rpc('platform_update_tenant',{p_id:t.id,p_status:b.dataset.action==='status'?(t.status==='active'?'suspended':'active'):t.status,p_shop:b.dataset.action==='shop'?!t.shop_enabled:t.shop_enabled,p_paid:b.dataset.action==='paid'?!t.paid:t.paid});await dashboard(tab);notice('Modifications enregistrées.');}catch(err){notice(err.message);}});
@@ -79,6 +80,7 @@ export async function openConnected(host,notice){
   }
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
+  if(tab==='team')return teamPanel(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice);
   if(['orders','tours','drivers'].includes(tab)){
    const [records,catalog,balances]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[]]);
@@ -246,6 +248,10 @@ export async function openConnected(host,notice){
   area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix (€)<input name="price" type="number" min="0" step=".01" required></label><button>Ajouter</button></form></section>'+
    '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
+  if(tab==='stock'&&staff){
+   area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
+   return;
+  }
   if(tab==='stock')await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_record_sale',{p_tenant:chosen,p_product:f.get('product'),p_qty:Number(f.get('qty'))});await dashboard(tab,chosen);notice('Vente enregistrée.');}catch(err){notice(err.message);}});
@@ -545,4 +551,43 @@ async function attachPush(card,token,id,notice){
   }catch{notice('Modification impossible. Vérifiez la connexion et les autorisations.');}
   finally{buttons.forEach(el=>el.disabled=false);}
  });
+}
+
+async function teamPanel(area,tenant,notice){
+ const call=(p_action,args={})=>db.rpc('platform_team',{p_tenant:tenant,p_action,...args});
+ area.innerHTML=`<section class="panel owner-directory"><h2>Équipe</h2>
+ <p>Un collaborateur peut consulter les données de l’entreprise, dont les commandes, les stocks et les ventes, et enregistrer des ventes. La gestion des accès reste réservée aux administrateurs.</p>
+ <form><label>E-mail du collaborateur<input type="email" name="email" required maxlength="254"></label><button>Créer un lien privé</button></form>
+ <div id="team-link" hidden><p>Valable 48 h pour cette adresse vérifiée. Copiez ce lien avant de quitter la page et transmettez-le uniquement au destinataire.</p><input aria-label="Lien privé" readonly><button>Copier le lien</button></div>
+ <div id="roster" aria-live="polite">Chargement…</div></section>`;
+ const form=area.querySelector('form'),link=area.querySelector('#team-link'),box=area.querySelector('#roster');
+ const input=link.querySelector('input'),copy=link.querySelector('button');
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);copy.textContent='Copié';}catch{input.select();}};
+ async function load(){
+  const {members,links}=await call('list');
+  box.innerHTML='<h3>Membres ('+members.length+')</h3>'+members.map(m=>'<div class="owner-row"><strong>'+e(m.email)+'</strong><span>'+(m.role==='admin'?'Administrateur':'Collaborateur')+'</span>'+(m.role==='staff'?'<button class="secondary" data-remove="'+e(m.id)+'">Retirer l’accès</button>':'')+'</div>').join('')+
+  '<h3>Invitations en attente</h3>'+(links.map(l=>'<div class="owner-row"><strong>'+e(l.email)+'</strong><span>Expire le '+new Date(l.expires).toLocaleString('fr-FR')+'</span><button class="secondary" data-cancel="'+e(l.id)+'">Révoquer</button></div>').join('')||'<p>Aucun lien actif.</p>');
+  box.querySelectorAll('button').forEach(button=>button.onclick=async()=>{
+   const address=button.parentElement.querySelector('strong').textContent;
+   if(!confirm((button.dataset.remove?'Retirer l’accès de ':'Révoquer le lien de ')+address+' ?'))return;
+   button.disabled=true;
+   try{await call(button.dataset.remove?'remove':'cancel',{p_id:button.dataset.remove||button.dataset.cancel});
+    if(link.dataset.email===address){link.hidden=true;input.value='';}
+    await load();
+   }catch(err){notice(err.message);}finally{button.disabled=false;}
+  });
+ }
+ form.onsubmit=async ev=>{
+  ev.preventDefault();const button=form.querySelector('button');if(button.disabled)return;
+  const p_email=form.elements.email.value.trim().toLowerCase();
+  button.disabled=true;
+  try{
+   const token=await call('invite',{p_email});
+   input.value=location.origin+location.pathname+'#equipe='+token;
+   link.hidden=false;link.dataset.email=p_email;copy.textContent='Copier le lien';
+   link.querySelector('p').textContent='Lien unique pour '+p_email+', valable 48 h. Copiez-le avant de quitter cette page et transmettez-le uniquement à cette personne.';
+   form.reset();await load();
+  }catch(err){notice(err.message);}finally{button.disabled=false;}
+ };
+ await load();
 }
