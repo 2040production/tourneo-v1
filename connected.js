@@ -81,7 +81,7 @@ export async function openConnected(host,notice){
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
   if(tab==='team')return teamPanel(area,chosen,notice);
-  if(tab==='ledger')return ledger(area,chosen,notice);
+  if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
    const [records,catalog,balances]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[]]);
    for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
@@ -160,20 +160,32 @@ export async function openConnected(host,notice){
      if(area.isConnected){notice('Enregistré.');await dashboard(tab,chosen,ownerState);}
     }catch(err){button.disabled=false;notice(err.message);}
    }
-   area.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
-    if(confirm('Clôturer définitivement cette tournée ?'))void save(b,'platform_close_tour',{p_tour:b.dataset.close});
+   area.querySelectorAll('[data-close]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    try{
+     const {summary:s}=await settlements(chosen,b.dataset.close);
+     if(!area.isConnected)return;
+     const tour=entries.find(t=>t.id===b.dataset.close);
+     if(!confirm('Clôturer définitivement '+tour.name+' ?\nEspèces à la livraison '+euros(s.cash)+' · Carte '+euros(s.card)+' · Prépayé '+euros(s.prepaid)+'\nCompléments reçus '+euros(s.later_cash+s.later_card)+'\nReste à percevoir '+euros(s.due)+'. Les soldes resteront accessibles dans les impayés.'))return;
+     await db.rpc('platform_close_tour',{p_tenant:chosen,p_tour:b.dataset.close});
+     if(area.isConnected){notice('Tournée clôturée.');await dashboard(tab,chosen,ownerState);}
+    }catch(err){notice(err.message);}finally{b.disabled=false;}
    });
    area.querySelectorAll('[data-finish]').forEach(form=>{
     const order=entries.find(o=>o.id===form.dataset.finish);
     const {method,paid}=form.elements;
+    const balance=document.createElement('output');paid.parentElement.after(balance);
+    const preview=()=>{balance.textContent=paid.validity.valid?'Reste à percevoir · '+euros(order.total_cents-Math.round(paid.valueAsNumber*100)):'Vérifiez le montant reçu.';};
+    paid.oninput=preview;preview();
     method.onchange=()=>{
      paid.readOnly=['credit','prepaid'].includes(method.value);
-     paid.value=method.value==='credit'?'0.00':(order.total_cents/100).toFixed(2);
+     paid.min=['cash','card'].includes(method.value)&&order.total_cents>0?'0.01':'0';
+     paid.value=method.value==='credit'?'0.00':(order.total_cents/100).toFixed(2);preview();
     };
     form.onsubmit=ev=>{
      ev.preventDefault();
      const amount=Math.round(paid.valueAsNumber*100);
-     if(!confirm('Livrer '+order.name+' ? '+methods[method.value]+' · '+euros(amount)+' réglés, '+euros(order.total_cents-amount)+' restants.'))return;
+     if(!confirm('Livrer '+order.name+' ? '+methods[method.value]+' · '+euros(amount)+' réglés, '+euros(order.total_cents-amount)+' restants. Stock à déduire · '+form.elements.source.selectedOptions[0].textContent+'.'))return;
      void save(form.querySelector('button'),'platform_finish_from',{p_source:form.elements.source.value||null,p_order:order.id,p_tour:order.tour_id,p_method:method.value,p_paid:amount});
     };
    });
@@ -448,18 +460,37 @@ async function stockPanel(area,tenant,products,reload,notice){
   });
  });
 }
-async function ledger(area,tenant,notice){
+function settlementSummary(s){
+ const totals=[['Total livré',s.total],['Réglé au total',s.paid],['Reste à percevoir',s.due]];
+ return '<div class="metrics">'+totals.map(([title,value])=>'<article class="metric"><small>'+title+'</small><strong>'+euros(value)+'</strong></article>').join('')+'</div>'+
+ '<p>'+Number(s.delivered)+' livraison(s) · '+Number(s.outstanding)+' solde(s) à récupérer</p>'+
+ '<h3>À la livraison</h3><p>Espèces '+euros(s.cash)+' · Carte '+euros(s.card)+' · Déjà payé '+euros(s.prepaid)+'</p>'+
+ '<h3>Règlements complémentaires</h3><p>Espèces '+euros(s.later_cash)+' · Carte '+euros(s.later_card)+'</p>';
+}
+function settlements(tenant,tour,due=false,page=0){
+ return db.rpc('platform_settlements',{p_tenant:tenant,p_tour:tour||null,p_due:due,p_page:page});
+}
+async function ledger(area,tenant,notice,state={}){
  const labels={active:'En attente',assigned:'Affectée',delivered:'Livrée',in_delivery:'En livraison',cancelled:'Annulée',approve:'Accord client',start:'Départ',return:'Retour en attente',cancel:'Annulation',driver_start:'Départ du livreur',driver_handoff:'Remise signalée',collection:'Règlement complémentaire',cash:'Espèces',card:'Carte',credit:'Crédit',prepaid:'Prépayé'};
  const date=s=>new Date(s).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
- area.innerHTML='<section class="panel"><h2>Historique des commandes</h2><label>Afficher<select id="filter"><option value="all">Toutes les commandes</option><option value="due">Impayés et paiements partiels</option></select></label><div id="entries"></div></section>';
- const filter=area.querySelector('#filter'),list=area.querySelector('#entries');
+ area.innerHTML='<section class="panel settlements"><h2>Historique des commandes</h2><div id="scope"></div><div id="settlement-summary"></div><label>Afficher<select id="filter"><option value="all">Toutes les commandes</option><option value="due">Impayés et paiements partiels</option></select></label><div id="entries"></div></section>';
+ const filter=area.querySelector('#filter'),list=area.querySelector('#entries'),scope=area.querySelector('#scope'),summary=area.querySelector('#settlement-summary');
+ let tour=state.tour||null;
+ filter.value=state.due?'due':'all';
+ function showScope(){
+  scope.innerHTML=tour?'<h3>Tournée · '+e(state.name)+'</h3><button class="secondary">Toutes les tournées</button>':'<h3>Toutes les tournées · Toutes les dates</h3>';
+  if(tour)scope.querySelector('button').onclick=()=>{tour=null;page=0;showScope();void render();};
+ }
+ showScope();
  let page=0,seq=0;
  async function render(){
   const n=++seq;
   list.textContent='Chargement…';
   try{
-   const rows=await db.rpc('platform_ledger',{p_tenant:tenant,p_due:filter.value==='due',p_page:page});
+   summary.replaceChildren();
+   const {rows,summary:totals}=await settlements(tenant,tour,filter.value==='due',page);
    if(n!==seq||!area.isConnected)return;
+   summary.innerHTML=settlementSummary(totals);
    if(!rows.length&&page){page--;return render();}
    list.innerHTML=(rows.slice(0,20).map(o=>{
     const delivered=o.status==='delivered',due=o.total_cents-o.paid_cents;
@@ -479,7 +510,7 @@ async function ledger(area,tenant,notice){
     const o=rows.find(v=>v.id===form.dataset.collect),key=crypto.randomUUID();
     form.onsubmit=async ev=>{
      ev.preventDefault();const button=form.querySelector('button'),f=new FormData(form),amount=Math.round(Number(f.get('amount'))*100);
-     if(button.disabled||!confirm('Confirmer la réception de '+euros(amount)+' pour '+o.name+' ? Aucun débit bancaire.'))return;
+     if(button.disabled||!confirm('Confirmer la réception de '+euros(amount)+' par '+labels[f.get('method')]+' pour '+o.name+' ? Reste après règlement '+euros(o.total_cents-o.paid_cents-amount)+'. Aucun débit bancaire.'))return;
      button.disabled=true;
      try{
       await db.rpc('platform_collect',{p_tenant:tenant,p_order:o.id,p_key:key,p_amount:amount,p_method:f.get('method'),p_before:o.paid_cents});
@@ -695,6 +726,8 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
   if(orders&&t)card.insertAdjacentHTML('afterbegin','<p class="badge">'+e(t.name)+' · '+e(driver(t))+'</p>');
   if(!orders){
    card.insertAdjacentHTML('beforeend','<button class="secondary" data-view>Voir les commandes</button>');
+   card.insertAdjacentHTML('beforeend','<button class="secondary" data-balance>Bilan et règlements</button><button class="secondary" data-due>Voir les impayés</button>');
+   for(const selector of ['[data-balance]','[data-due]'])card.querySelector(selector).onclick=()=>go('ledger',{tour:r.id,name:r.name,due:selector==='[data-due]'});
    card.querySelector('[data-view]').onclick=()=>go('orders',{route:r.id});
   }else if(bulk&&['active','assigned'].includes(r.status)){
    card.insertAdjacentHTML('afterbegin','<label class="check" hidden><input type="checkbox" data-pick> Sélectionner '+e(r.name)+'</label>');
