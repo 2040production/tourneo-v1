@@ -294,7 +294,7 @@ function conversation(box,token,order,notice,tenant){
    data.orders.forEach((o,i)=>{
     const card=box.querySelectorAll('.thread')[i],log=card.querySelector('[role=log]'),form=card.querySelector('form');
     const input=form.querySelector('textarea');
-    if(!input.dataset.order){input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
+    if(!input.dataset.order){void attachPush(card,token,o.id,notice);input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
     if(data.role==='Livreur')driverTools(card,o,token,data.dispatch,refresh,notice);
     if(tenant&&o.status==='in_delivery'&&!o.handoff)void showLocation(card.querySelector('.route-tools'),tenant,o.id);
     else if(tenant)card.querySelector('.route-tools').replaceChildren();
@@ -516,4 +516,33 @@ async function mobileAlert(){
   }
   new Notification('TOURNEO',opts);
  }catch{}
+}
+
+let pushConfiguration;
+async function attachPush(card,token,id,notice){
+ if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window)||location.origin!=='https://2040production.github.io'||!location.pathname.startsWith('/tourneo-v1/'))return;
+ pushConfiguration??=fetch('https://iqyqqagwuxgveloawmhz.supabase.co/functions/v1/push-v1',{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ const config=await pushConfiguration;
+ if(!config?.key||!card.isConnected)return;
+ const panel=document.createElement('details');
+ panel.innerHTML='<summary>Notifications hors application</summary><p>Alertes sans contenu sur cet appareil, pour cette discussion uniquement, pendant 24 h maximum.</p><button type="button">Activer</button> <button type="button" class="secondary">Désactiver</button>';
+ card.append(panel);
+ const buttons=panel.querySelectorAll('button');
+ buttons.forEach((b,i)=>b.onclick=async()=>{
+  buttons.forEach(el=>el.disabled=true);
+  try{
+   if(i===0&&await Notification.requestPermission()!=='granted')return notice('Autorisez les notifications dans votre navigateur.');
+   const registration=await navigator.serviceWorker.register('./alerts.js',{scope:'./'});
+   await navigator.serviceWorker.ready;
+   let sub=await registration.pushManager.getSubscription();
+   if(!sub&&i===0){
+    const raw=config.key.replace(/-/g,'+').replace(/_/g,'/');
+    const applicationServerKey=Uint8Array.from(atob(raw.padEnd(Math.ceil(raw.length/4)*4,'=')),ch=>ch.charCodeAt(0));
+    sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+   }
+   if(sub)await db.rpc('platform_push_sub',{p_order:id,p_token:token,p_endpoint:sub.endpoint,p_enable:i===0});
+   notice(i===0?'Notifications activées pour cette discussion.':'Notifications désactivées pour cette discussion.');
+  }catch{notice('Modification impossible. Vérifiez la connexion et les autorisations.');}
+  finally{buttons.forEach(el=>el.disabled=false);}
+ });
 }
