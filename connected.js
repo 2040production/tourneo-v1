@@ -1,6 +1,6 @@
 import * as db from './supabase-client.js';
 import {ownerArea,planLabel} from './owner-ui.js';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront} from './experience.js';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js';
 export function openInvite(host,notice){
  host.innerHTML='<div class="eyebrow">INVITATION</div><h1>Activer votre accès</h1><section class="panel"><form><label>Nouveau mot de passe<input type="password" minlength="8" required></label><button>Activer</button></form></section>';
  host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();try{await db.setPassword(host.querySelector('input').value);db.logout();notice('Accès activé. Connectez-vous.');await openConnected(host,notice);}catch(err){notice(err.message);}};
@@ -14,6 +14,8 @@ export async function openConnected(host,notice){
   conversation(host,token,null,notice);return;
  }
  host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
+ const shopSlug=new URLSearchParams(location.search).get('boutique');
+ if(shopSlug)return publicStore(host,shopSlug,notice);
  const params=new URLSearchParams(location.hash.slice(1)),team=params.has('equipe'),invitation=params.get(team?'equipe':'entreprise');
  const loginForm=host.querySelector('form');
  if(invitation){
@@ -109,7 +111,7 @@ export async function openConnected(host,notice){
      return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+' · '+(o.status==='delivered'?'Livrée':o.status==='in_delivery'?'En livraison':'En attente')+'</li>').join('')+'</ul><p>'+done.length+' / '+list.length+' livrées · Réglé '+euros(paid)+' · Reste sur livraisons effectuées '+euros(due)+'</p>'+close+'</article>';
     }
     if(kind==='driver')return '<div class="record">'+title+'</div>';
-    const info=title+(r.handoff_at&&r.status==='in_delivery'?'<p class="badge">Remise signalée par le livreur</p>':'')+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
+    const info=(r.data.source==='web'?'<span class="badge">Boutique en ligne</span> ':'')+title+(r.handoff_at&&r.status==='in_delivery'?'<p class="badge">Remise signalée par le livreur</p>':'')+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
     if(r.status==='delivered')return '<article>'+info+'<p>Livrée · '+methods[r.payment_method]+' · Réglé '+euros(r.paid_cents)+' · Reste '+euros(r.total_cents-r.paid_cents)+'</p></article>';
     if(r.status==='cancelled')return '<article>'+info+'<p>Annulée · '+e(r.cancel_reason)+'</p></article>';
     const action=(key,label)=>'<button type="button" data-order="'+e(r.id)+'" data-step="'+key+'">'+label+'</button>';
@@ -241,6 +243,7 @@ export async function openConnected(host,notice){
   if(tab==='design'){
    if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
+   shopAdmin(area,tenant,notice);
    const form=area.querySelector('form'),root=area.querySelector('#visual-editor');
    const {mountEditor}=await import('./visual-editor.js');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
@@ -955,4 +958,96 @@ function customerProgress(card,o,refresh){
   basket.innerHTML=(o.lines?.length?'<details><summary>Articles ('+o.lines.length+')</summary>'+o.lines.map(l=>'<div class="item-line"><span>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+'</span><strong>'+euros(l.amount)+'</strong></div>').join('')+'</details>':'')+(o.total==null?'':'<div class="item-line"><strong>Total de la commande</strong><strong>'+euros(o.total)+'</strong></div>');
  }
  header.querySelector('[data-sync]').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR');
+}
+
+function shopAdmin(area,tenant,notice){
+ const url=location.origin+location.pathname+'?boutique='+encodeURIComponent(tenant.slug);
+ area.insertAdjacentHTML('afterbegin',`<section class="panel shop-access"><h2>Boutique publique</h2>
+ <label>Lien à partager<input readonly value="${e(url)}"></label>
+ <div class="actions"><button class="secondary" data-copy>Copier le lien</button><a href="${e(url)}" target="_blank" rel="noopener noreferrer">Voir la boutique ↗</a></div>
+ <label class="check"><input type="checkbox" data-enable> Accepter les commandes depuis la boutique</label>
+ <small>Les demandes apparaissent dans Commandes, en attente d’accord. Aucun paiement en ligne ni réservation de stock. Le panier indique les prix même si le catalogue les masque.</small></section>`);
+ const box=area.querySelector('.shop-access'),enabled=box.querySelector('[data-enable]');
+ enabled.checked=tenant.web_orders===true;
+ box.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(url);notice('Lien copié.');}catch{box.querySelector('input').select();}};
+ enabled.onchange=async()=>{
+  const value=enabled.checked;enabled.disabled=true;
+  try{await db.rpc('platform_shop_switch',{p_tenant:tenant.id,p_enabled:value});tenant.web_orders=value;notice(value?'Commandes en ligne activées.':'Commandes en ligne désactivées.');}
+  catch(err){enabled.checked=!value;notice(err.message);}finally{enabled.disabled=false;}
+ };
+}
+async function publicStore(host,slug,notice){
+ document.body.classList.add('public-store');
+ host.textContent='Chargement de la boutique…';
+ const shop=await db.rpc('platform_store',{p_slug:slug});
+ if(!shop){host.textContent='Cette boutique est indisponible.';return;}
+ document.title=shop.settings?.brandName||shop.name;
+ host.innerHTML=storefront(shop.name,shop.products,shop.settings,shop.sections);
+ wireStorefront(host);
+ if(!shop.ordering)return;
+ const products=new Map(shop.products.map(p=>[p.id,p])),cart=new Map();
+ host.insertAdjacentHTML('beforeend',`<button class="basket-bar" hidden>Voir le panier</button>
+ <dialog class="web-cart" aria-labelledby="cart-title"><form><div class="section-heading"><h2 id="cart-title">Mon panier</h2><button class="secondary" type="button" data-close-cart>Fermer</button></div>
+ <div data-items></div><strong data-total></strong>
+ <label>Nom ou pseudo<input name="customer" required maxlength="100" autocomplete="name"></label>
+ <label>Adresse de livraison<textarea name="address" required minlength="4" maxlength="250" autocomplete="street-address" placeholder="Rue, code postal et ville"></textarea></label>
+ <small>Le commerce confirmera la disponibilité et la livraison par message. Aucun paiement en ligne. Conservez votre lien de suivi après l’envoi.</small>
+ <p role="alert"></p><button type="submit">Envoyer la commande</button></form></dialog>`);
+ const bar=host.querySelector('.basket-bar'),dialog=host.querySelector('.web-cart'),form=dialog.querySelector('form');
+ const alert=form.querySelector('[role=alert]'),submit=form.querySelector('[type=submit]');
+ const token=crypto.randomUUID()+crypto.randomUUID();
+ const max=p=>Math.round(Number(p.quantity)*1000);
+ const total=()=>[...cart].reduce((n,[id,q])=>n+Math.round(products.get(id).price*q/1000),0);
+ function update(){
+  const price=euros(total());
+  bar.hidden=!cart.size;bar.textContent='Mon panier · '+cart.size+' réf. · '+price;
+  form.querySelector('[data-total]').textContent='Total · '+price;
+  host.querySelectorAll('[data-buy]').forEach(btn=>{
+   const p=products.get(btn.dataset.buy),qty=cart.get(p.id)||0;
+   btn.disabled=qty>=max(p)||(!qty&&cart.size>=50);
+   btn.textContent=qty?'Ajouté · '+(qty/1000).toLocaleString('fr-FR')+' '+p.unit:'Ajouter';
+  });
+ }
+ host.querySelectorAll('.shop-product').forEach(card=>{
+  const p=products.get(card.dataset.productId);if(!p)return;
+  const btn=document.createElement('button');btn.dataset.buy=p.id;
+  btn.onclick=()=>{cart.set(p.id,Math.min(max(p),(cart.get(p.id)||0)+1000));update();};
+  card.append(btn);
+ });
+ function draw(){
+  form.querySelector('[data-items]').innerHTML=[...cart].map(([id,q])=>{
+   const p=products.get(id);
+   return `<div class="basket-line"><label>${e(p.name)} · ${euros(p.price)} / ${e(p.unit)}
+   <input type="number" inputmode="decimal" min="${p.price>0?Math.ceil(500/p.price)/1000:0.001}" step="0.001" max="${Number(p.quantity)}" required data-qty="${e(id)}" value="${q/1000}"></label>
+   <button type="button" class="secondary" data-remove="${e(id)}">Retirer</button></div>`;
+  }).join('');
+  form.querySelectorAll('[data-qty]').forEach(input=>input.oninput=()=>{
+   if(input.validity.valid){cart.set(input.dataset.qty,Math.round(input.valueAsNumber*1000));update();}
+  });
+  form.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
+   cart.delete(btn.dataset.remove);draw();if(!cart.size)dialog.close();
+  });
+  update();
+ }
+ bar.onclick=()=>{draw();dialog.showModal();};
+ form.querySelector('[data-close-cart]').onclick=()=>dialog.close();
+ dialog.oncancel=ev=>{if(submit.disabled)ev.preventDefault();};
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(submit.disabled||!cart.size)return;
+  const data=new FormData(form);
+  const items=[...cart].map(([id,q])=>({id,qty:q/1000,price:products.get(id).price})).sort((a,b)=>a.id.localeCompare(b.id));
+  const controls=form.querySelectorAll('button,input,textarea');
+  controls.forEach(c=>c.disabled=true);alert.textContent='Envoi en cours…';
+  try{
+   await db.rpc('platform_checkout',{p_slug:slug,p_name:data.get('customer').trim(),p_address:data.get('address').trim(),p_items:items,p_token:token});
+   const url=location.origin+location.pathname+'#suivi='+token;
+   dialog.close();
+   host.innerHTML=`<section class="panel shop-access"><h1>Commande reçue</h1><p>${euros(total())} · En attente de confirmation par le commerce.</p>
+   <p>Conservez ce lien privé pour échanger avec le commerce et suivre la livraison pendant 24 h. Toute personne disposant du lien peut consulter le suivi.</p>
+   <label>Lien privé<input readonly value="${e(url)}"></label><button class="secondary">Copier le lien</button>
+   <p><a href="${e(url)}">Suivre ma commande et écrire au commerce →</a></p></section>`;
+   host.querySelector('button').onclick=async()=>{try{await navigator.clipboard.writeText(url);notice('Lien copié.');}catch{host.querySelector('input').select();}};
+  }catch(err){alert.textContent=err.status?err.message:'Envoi non confirmé. Réessayez sans modifier votre panier.';controls.forEach(c=>c.disabled=false);}
+ };
+ update();
 }

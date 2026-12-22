@@ -44,7 +44,7 @@ export async function setPassword(password){
  const r=await fetch(config.url.replace(/\/$/,'')+'/auth/v1/user',{method:'PUT',headers:{apikey:config.key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({password})});
  const data=await r.json();if(!r.ok)throw Error(data.message||data.msg||'Mot de passe refusé.');
 }
-export const listTenants=()=>request('/rest/v1/platform_tenants?select=id,name,slug,status,shop_enabled,monthly_cents,paid,plan_code,next_due,shop_settings,shop_sections,shop_draft&order=name');
+export const listTenants=()=>request('/rest/v1/platform_tenants?select=id,name,slug,status,shop_enabled,web_orders,monthly_cents,paid,plan_code,next_due,shop_settings,shop_sections,shop_draft&order=name');
 export const listPayments=id=>request('/rest/v1/platform_payments?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=confirmed_at.desc');
 export const listPlans=()=>request('/rest/v1/platform_plans?select=*');
 export const listOperations=id=>request('/rest/v1/platform_operations?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc');
