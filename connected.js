@@ -244,7 +244,7 @@ export async function openConnected(host,notice){
    if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
-   const form=area.querySelector('form'),root=area.querySelector('#visual-editor');
+   const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
    const {mountEditor}=await import('./visual-editor.js');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
@@ -968,6 +968,7 @@ function shopAdmin(area,tenant,notice){
  <label class="check"><input type="checkbox" data-enable> Accepter les commandes depuis la boutique</label>
  <small>Les demandes apparaissent dans Commandes, en attente d’accord. Aucun paiement en ligne ni réservation de stock. Le panier indique les prix même si le catalogue les masque.</small></section>`);
  const box=area.querySelector('.shop-access'),enabled=box.querySelector('[data-enable]');
+ loyaltySettings(box,tenant,notice);
  enabled.checked=tenant.web_orders===true;
  box.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(url);notice('Lien copié.');}catch{box.querySelector('input').select();}};
  enabled.onchange=async()=>{
@@ -984,11 +985,12 @@ async function publicStore(host,slug,notice){
  document.title=shop.settings?.brandName||shop.name;
  host.innerHTML=storefront(shop.name,shop.products,shop.settings,shop.sections);
  wireStorefront(host);
+ const customer=customerArea(host,slug,notice);
  if(!shop.ordering)return;
  const products=new Map(shop.products.map(p=>[p.id,p])),cart=new Map();
  host.insertAdjacentHTML('beforeend',`<button class="basket-bar" hidden>Voir le panier</button>
  <dialog class="web-cart" aria-labelledby="cart-title"><form><div class="section-heading"><h2 id="cart-title">Mon panier</h2><button class="secondary" type="button" data-close-cart>Fermer</button></div>
- <div data-items></div><strong data-total></strong>
+ <div data-items></div><strong data-total></strong><div data-account-info></div>
  <label>Nom ou pseudo<input name="customer" required maxlength="100" autocomplete="name"></label>
  <label>Adresse de livraison<textarea name="address" required minlength="4" maxlength="250" autocomplete="street-address" placeholder="Rue, code postal et ville"></textarea></label>
  <small>Le commerce confirmera la disponibilité et la livraison par message. Aucun paiement en ligne. Conservez votre lien de suivi après l’envoi.</small>
@@ -1029,7 +1031,7 @@ async function publicStore(host,slug,notice){
   });
   update();
  }
- bar.onclick=()=>{draw();dialog.showModal();};
+ bar.onclick=()=>{draw();customer.checkoutInfo();dialog.showModal();};
  form.querySelector('[data-close-cart]').onclick=()=>dialog.close();
  dialog.oncancel=ev=>{if(submit.disabled)ev.preventDefault();};
  form.onsubmit=async ev=>{
@@ -1039,7 +1041,7 @@ async function publicStore(host,slug,notice){
   const controls=form.querySelectorAll('button,input,textarea');
   controls.forEach(c=>c.disabled=true);alert.textContent='Envoi en cours…';
   try{
-   await db.rpc('platform_checkout',{p_slug:slug,p_name:data.get('customer').trim(),p_address:data.get('address').trim(),p_items:items,p_token:token});
+   await customer.submit({p_slug:slug,p_name:data.get('customer').trim(),p_address:data.get('address').trim(),p_items:items,p_token:token},data);
    const url=location.origin+location.pathname+'#suivi='+token;
    dialog.close();
    host.innerHTML=`<section class="panel shop-access"><h1>Commande reçue</h1><p>${euros(total())} · En attente de confirmation par le commerce.</p>
@@ -1050,4 +1052,87 @@ async function publicStore(host,slug,notice){
   }catch(err){alert.textContent=err.status?err.message:'Envoi non confirmé. Réessayez sans modifier votre panier.';controls.forEach(c=>c.disabled=false);}
  };
  update();
+}
+
+function loyaltySettings(box,tenant,notice){
+ box.insertAdjacentHTML('beforeend',`<details class="rewards"><summary>Fidélité et parrainage</summary>
+ <p>Points par commande livrée d’un montant positif. Zéro désactive le gain concerné. Les points déjà acquis restent disponibles.</p>
+ <form><label>Points client<input name="buyer" type="number" min="0" max="1000" required value="${Number(tenant.buyer_points||0)}"></label>
+ <label>Points parrain<input name="sponsor" type="number" min="0" max="1000" required value="${Number(tenant.sponsor_points||0)}"></label>
+ <button>Enregistrer les points</button></form></details>`);
+ const form=box.querySelector('.rewards form');
+ form.onsubmit=async ev=>{
+  ev.preventDefault();const button=form.querySelector('button');if(button.disabled)return;
+  button.disabled=true;
+  try{
+   await db.rpc('platform_rewards',{p_tenant:tenant.id,p_buyer:form.elements.buyer.valueAsNumber,p_sponsor:form.elements.sponsor.valueAsNumber});
+   notice('Règles enregistrées pour les prochaines livraisons.');
+  }catch(err){notice(err.message);}finally{button.disabled=false;}
+ };
+}
+function customerArea(host,slug,notice){
+ const url=location.origin+location.pathname+'?boutique='+encodeURIComponent(slug);
+ const ref=new URLSearchParams(location.search).get('parrain');
+ host.insertAdjacentHTML('afterbegin','<details class="panel customer-account"><summary>Mon compte · Commandes et fidélité</summary><div data-account></div></details>');
+ const panel=host.querySelector('.customer-account'),box=panel.querySelector('[data-account]');
+ panel.open=!!ref;
+ let account=null,page=0,working=false;
+ const checkoutInfo=()=>{
+  const target=host.querySelector('[data-account-info]');if(!target)return;
+  target.textContent=account?'Commande liée à votre compte.':'Mode invité · Connectez-vous avant l’envoi pour retrouver la commande dans votre historique.';
+  if(ref&&account?.eligible&&account.sponsor>0&&!account.linked){
+   target.insertAdjacentHTML('beforeend','<label class="check"><input type="checkbox" name="useRef"> Accepter ce parrainage. Mon parrain gagnera des points à chaque livraison éligible.</label>');
+  }
+ };
+ function signIn(){
+  box.innerHTML=`<p>${ref?'Lien de parrainage reçu. Connectez-vous avant votre première commande. ':''}Compte Tourneo · Historique et points propres à cette boutique. La connexion reste active sur cette page.</p>
+   <form><label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+   <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+   <button>Se connecter</button><button class="secondary" value="signup">Créer mon compte</button></form><p role="status"></p>`;
+  const form=box.querySelector('form'),status=box.querySelector('[role=status]');
+  form.onsubmit=async ev=>{
+   ev.preventDefault();if(working)return;
+   const f=new FormData(form),email=f.get('email').trim(),password=f.get('password');
+   working=true;status.textContent='Connexion…';
+   try{
+    if(ev.submitter?.value==='signup'){
+     if(password.length<10)throw Error('Choisissez au moins 10 caractères.');
+     await db.register(email,password);
+     status.textContent='Si nécessaire, confirmez votre e-mail puis revenez sur cette page pour vous connecter.';return;
+    }
+    await db.login(email,password);await load('read',0);
+   }catch(err){db.logout();status.textContent=err.message;}finally{working=false;}
+  };
+  checkoutInfo();
+ }
+ async function load(action,next){
+  account=await db.rpc('platform_customer',{p_slug:slug,p_action:action,p_page:next});page=next;
+  const labels={active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'};
+  const link=account.code?url+'&parrain='+encodeURIComponent(account.code):'';
+  box.innerHTML=`<div class="actions"><button data-act="read" class="secondary">Actualiser</button><button data-act="logout" class="secondary">Déconnexion</button></div>
+   <h2>${account.points} point(s)</h2><p>${account.buyer?account.buyer+' point(s) par commande livrée d’un montant positif.':'Gain de points client désactivé.'}</p>
+   ${account.linked?'<p>Votre parrainage est enregistré.</p>':''}
+   ${account.sponsor||link?`<h3>Parrainage · ${account.referrals} filleul(s)</h3><p>${account.sponsor?account.sponsor+' point(s) à chaque livraison éligible de vos filleuls.':'Programme en pause.'}</p>
+   ${link?`<label>Lien personnel<input readonly value="${e(link)}"></label><div class="actions"><button data-act="copy">Copier</button><button data-act="revoke" class="secondary">Révoquer le lien</button></div>`:'<button data-act="generate">Générer mon lien</button>'}`:''}
+   <h3>Mes commandes</h3>${account.orders.slice(0,10).map(o=>`<details><summary>${new Date(o.created_at).toLocaleDateString('fr-FR')} · ${e(labels[o.status]||o.status)} · ${euros(o.total_cents)}</summary>
+    <small>Référence ${e(o.id.slice(0,8))}${o.earned!=null?' · +'+o.earned+' point(s)':''}</small>
+    ${(o.lines||[]).map(l=>'<p>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</p>').join('')}</details>`).join('')||'<p>Aucune commande liée à votre compte ici.</p>'}
+   <div class="actions">${page?'<button data-act="prev">Précédent</button>':''}${account.orders.length>10?'<button data-act="next">Suivant</button>':''}</div>`;
+  checkoutInfo();
+  box.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=async()=>{
+   if(working)return;
+   const act=btn.dataset.act;
+   if(act==='logout'){db.logout();account=null;signIn();return;}
+   if(act==='copy'){try{await navigator.clipboard.writeText(link);notice('Lien copié.');}catch{box.querySelector('input').select();}return;}
+   if(act==='revoke'&&!confirm('Désactiver ce lien pour les nouveaux filleuls ? Les parrainages existants sont conservés.'))return;
+   working=true;
+   try{await load(['prev','next'].includes(act)?'read':act,page+(act==='prev'?-1:act==='next'?1:0));}
+   catch(err){notice(err.message);}finally{working=false;}
+  });
+ }
+ signIn();
+ return {checkoutInfo,submit(args,f){
+  if(working)throw Error('Patientez pendant la connexion.');
+  return account?db.rpc('platform_customer_checkout',{...args,p_ref:f.has('useRef')?ref:null}):db.rpc('platform_checkout',args);
+ }};
 }
