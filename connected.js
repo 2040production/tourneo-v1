@@ -72,6 +72,7 @@ export async function openConnected(host,notice){
   host.querySelector('#spaces')?.addEventListener('change',ev=>void dashboard(tab,ev.target.value).catch(err=>notice(err.message)));
   host.querySelector('#logout').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
   const area=host.querySelector('#connected-area');
+  if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
    if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
    if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
@@ -341,7 +342,7 @@ function conversation(box,token,order,notice,tenant){
     const card=box.querySelectorAll('.thread')[i],log=card.querySelector('[role=log]'),form=card.querySelector('form');
     const input=form.querySelector('textarea');
     if(!input.dataset.order){void attachPush(card,token,o.id,notice);input.dataset.order=o.id;input.value=drafts.get(o.id)||'';}
-    if(data.role==='Livreur')driverTools(card,o,token,data.dispatch,refresh,notice);
+    if(data.role==='Livreur'){driverTools(card,o,token,data.dispatch,refresh,notice);void debtDriver(card,o,token,data.dispatch,refresh,notice);}
     if(tenant&&o.status==='in_delivery'&&!o.handoff)void showLocation(card.querySelector('.route-tools'),tenant,o.id);
     else if(tenant){
      const target=card.querySelector('.route-tools');delete target.dataset.query;clearTimeout(target.expiry);target.replaceChildren();
@@ -1120,6 +1121,7 @@ function customerArea(host,slug,notice){
     <small>Référence ${e(o.id.slice(0,8))}${o.earned!=null?' · +'+o.earned+' point(s)':''}</small>
     ${(o.lines||[]).map(l=>'<p>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</p>').join('')}</details>`).join('')||'<p>Aucune commande liée à votre compte ici.</p>'}
    <div class="actions">${page?'<button data-act="prev">Précédent</button>':''}${account.orders.length>10?'<button data-act="next">Suivant</button>':''}</div>`;
+  if(account.debt)debtClient(box.querySelector('.client-balance'),slug,notice);
   checkoutInfo();
   box.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=async()=>{
    if(working)return;
@@ -1186,7 +1188,7 @@ async function debtorPanel(area,tenant,notice){
    if(!id){
     const people=await call('list');
     if(current!==sequence)return;
-    box.innerHTML=`<h2>Collaborateurs</h2>
+    box.innerHTML=`<h2>Collaborateurs</h2><div data-reviews aria-live="polite"></div>
     <div class="debt-total">Total à recevoir<strong>${euros(people.reduce((s,d)=>s+d.balance,0))}</strong>${people.filter(d=>d.balance>0).length} fiche(s) avec un solde</div>
     <details><summary>Créer une fiche</summary><form data-action="create">
     <label>Nom ou pseudo<input name="name" required maxlength="90"></label>${money('amount','Dette initiale (€)',0)}${cap()}
@@ -1199,14 +1201,14 @@ async function debtorPanel(area,tenant,notice){
       `<button class="secondary debt-row" data-id="${e(d.id)}"><span>${e(d.name)}<small>${d.linked?'Compte lié':'Fiche indépendante'} · ${d.ceiling==null?'Sans plafond':'Plafond '+euros(d.ceiling)}</small></span><b>${euros(d.balance)} ›</b></button>`).join('')||'<p>Aucune fiche trouvée.</p>';
      list.querySelectorAll('button').forEach(b=>b.onclick=()=>render(b.dataset.id));
     };
-    filter.oninput();bind();return;
+    filter.oninput();bind();reviewQueue(box,tenant,id,render,notice);return;
    }
    const [d,products]=await Promise.all([call('read',{id,page}),db.listProducts(tenant)]);
    if(current!==sequence)return;
    const form=(key,title,fields,submit)=>`<details><summary>${title}</summary><form data-action="${key}" data-rev="${d.revision}">${fields}<button>${submit}</button></form></details>`;
    const choices=products.filter(p=>p.quantity>0&&p.price_cents>0).map(p=>`<option value="${e(p.id)}" data-price="${p.price_cents}">${e(p.name)} · ${euros(p.price_cents)} / ${e(p.unit)} · stock ${p.quantity}</option>`).join('');
    box.innerHTML=`<div class="actions"><button class="secondary" data-back>‹ Collaborateurs</button><button class="secondary" data-refresh>Actualiser</button></div>
-    <h2>${e(d.name)}</h2><div class="debt-total">Reste à recevoir<strong>${euros(d.balance)}</strong>
+    <h2>${e(d.name)}</h2><div data-reviews aria-live="polite"></div><div class="debt-total">Reste à recevoir<strong>${euros(d.balance)}</strong>
     ${d.ceiling==null?'Sans plafond':'Disponible '+euros(d.ceiling-d.balance)+' sur '+euros(d.ceiling)}</div>
     <p>Hors commandes · ${euros(d.direct)}<br>Commandes impayées · ${euros(d.balance-d.direct)}</p>
     ${d.balance?form('payment','Enregistrer un règlement',`<label>À déduire de<select name="order">${d.direct?'<option value="">Hors commandes · '+euros(d.direct)+'</option>':''}${d.open.map(o=>'<option value="'+e(o.id)+'">'+date(o.at)+' · '+e(o.name)+' · '+euros(o.due)+' · '+e(o.id.slice(0,6))+'</option>').join('')}</select></label>${add}<label>Mode<select name="method"><option value="cash">Espèces</option><option value="card">Carte</option></select></label>`,'Enregistrer le règlement'):''}
@@ -1216,6 +1218,7 @@ async function debtorPanel(area,tenant,notice){
     ${form('correction','Corriger le solde hors commandes',`<label>Opération<select name="direction"><option value="-1">Diminuer</option><option value="1">Augmenter</option></select></label>${add}<label>Motif<input name="note" required minlength="3" maxlength="160"></label><small>Cette écriture conserve l’historique et ne modifie pas le stock.</small>`,'Appliquer la correction')}
     <h3>Historique</h3>${d.entries.slice(0,20).map(x=>`<div class="debt-row"><span>${titles[x.kind]||"Mouvement"}<small>${e(x.label)}${x.order_id?' · '+e(x.order_id.slice(0,6)):''}<br>${date(x.created_at)}</small></span><b class="${x.amount<0?'debt-paid':''}">${x.amount>0?'+':''}${euros(x.amount)}</b></div>`).join('')||'<p>Aucun mouvement.</p>'}
     <div class="actions"><button data-prev class="secondary" ${page?'':'hidden'}>Précédent</button><button data-next class="secondary" ${d.entries.length>20?'':'hidden'}>Suivant</button></div>`;
+   reviewQueue(box,tenant,id,render,notice);
    box.querySelector('[data-back]').onclick=()=>render();
    box.querySelector('[data-refresh]').onclick=()=>render(id);
    box.querySelector('[data-prev]').onclick=()=>render(id,page-1);
@@ -1226,4 +1229,165 @@ async function debtorPanel(area,tenant,notice){
   }catch(err){if(current===sequence){box.innerHTML='<button>Retour aux collaborateurs</button>';box.firstChild.onclick=()=>render();error(err)}}
  }
  await render();
+}
+
+const debtDate=v=>new Date(v).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+const debtStates={pending:'En attente',accepted:'Validé',refused:'Refusé'};
+const debtMoney=v=>Math.round(Number(v)*100);
+const debtNear=d=>d.ceiling>0&&d.balance*5>=d.ceiling*4;
+function debtPoll(root,fn,notice){
+ let loading=false;
+ const update=async()=>{
+  if(!root.isConnected){clearInterval(timer);return}
+  if(loading||document.hidden)return;
+  loading=true;
+  try{await fn()}catch(err){if(root.isConnected)notice(err.message)}finally{loading=false}
+ };
+ const timer=setInterval(update,20000);
+ void update();
+}
+function debtAlerts(host,tenant,notice){
+ const tab=host.querySelector('[data-tab=debtors]');
+ if(!tab)return;
+ const count=document.createElement('span');count.className='debt-count';count.hidden=true;tab.append(count);
+ let previous,version=0;
+ const update=async()=>{
+  const n=++version;
+  const data=await db.rpc('platform_debt_review',{p_tenant:tenant});
+  if(!tab.isConnected||n!==version||!data?.pending)return;
+  const total=data.pending.length+data.near.length;
+  count.hidden=!total;count.textContent=String(total);
+  const marker=data.pending.map(x=>x.id).concat(data.near.map(x=>x.id)).join(',');
+  if(total&&previous!==undefined&&previous!==marker&&!host.querySelector('[data-reviews]'))notice('Collaborateurs · '+data.pending.length+' à traiter · '+data.near.length+' plafond(s) à surveiller');
+  previous=marker;
+  tab.debtData=data;
+  host.querySelector('[data-reviews]')?.draw?.(data);
+ };
+ tab.refreshDebt=()=>update().catch(err=>notice(err.message));
+ debtPoll(tab,update,notice);
+}
+function reviewQueue(box,tenant,id,render,notice){
+ const tab=document.querySelector('[data-tab=debtors]');
+ const queue=box.querySelector('[data-reviews]');
+ if(!tab||!queue)return;
+ let last='',busy=false;
+ queue.draw=data=>{
+  const hash=JSON.stringify(data);
+  if(last===hash||busy)return;
+  last=hash;
+  const pending=data.pending.filter(x=>!id||x.person===id);
+  const alerts=data.near.filter(x=>!id||x.id===id);
+  const history=data.recent.filter(x=>x.person===id);
+  queue.innerHTML=alerts.map(x=>`<p class="debt-warning">${e(x.name)} · ${x.balance>=x.ceiling?'Plafond atteint':'Plafond proche'} · ${euros(x.balance)} sur ${euros(x.ceiling)}</p>`).join('')+
+   (pending.length?'<h3>À valider · '+pending.length+'</h3>':'')+
+   pending.map(x=>`<article class="debt-ticket"><strong>${e(x.name)} · ${x.kind==='supply'?'Fourniture':'Encaissement'}</strong>
+    <p>${e(x.label)} · ${euros(x.amount)}</p>
+    ${x.kind==='collection'?'<p>Livreur · '+e(x.driver)+' · '+(x.method==='cash'?'Espèces':'Carte')+'<br>Dette antérieure · '+euros(x.prior)+'<br>Total reçu · '+euros(x.amount+x.prior)+'</p>':''}
+    <small>${debtDate(x.created)}</small>
+    <div class="actions"><button data-yes="1" data-req="${e(x.id)}">Valider</button><button class="secondary" data-yes="0" data-req="${e(x.id)}">Refuser</button></div></article>`).join('')+
+    (history.length?'<details><summary>Décisions récentes</summary>'+history.map(x=>'<p>'+debtDate(x.decided_at)+' · '+debtStates[x.state]+' · '+e(x.label)+' · '+euros(x.amount+x.prior)+'</p>').join('')+'</details>':'');
+  queue.querySelectorAll('[data-req]').forEach(btn=>btn.onclick=async()=>{
+   if(busy)return;
+   const x=pending.find(v=>v.id===btn.dataset.req),accept=btn.dataset.yes==='1';
+   const message=!accept?'Refuser cette demande sans modifier le solde ?':x.kind==='supply'?'Déduire la marchandise du stock central et ajouter '+euros(x.amount)+' au solde ?':'Confirmer '+euros(x.amount+x.prior)+' reçus et clôturer la livraison ? Les remboursements couvrent les anciennes commandes en premier.';
+   if(!confirm(x.name+' · '+message))return;
+   busy=true;btn.disabled=true;
+   try{
+    await db.rpc('platform_debt_review',{p_tenant:tenant,p_id:x.id,p_accept:accept});
+    notice(accept?'Validation enregistrée.':'Refus enregistré.');
+    if(queue.isConnected)await render(id);
+   }catch(err){notice(err.message)}
+   finally{busy=false;btn.disabled=false;tab.refreshDebt?.()}
+  });
+ };
+ if(tab.debtData)queue.draw(tab.debtData);
+ tab.refreshDebt?.();
+}
+function debtClient(root,slug,notice){
+ let current=0,version=0,previous='',last='',sending=false;
+ const load=async(page=current,args={})=>{
+  const n=++version;
+  const data=await db.rpc('platform_debt_client',{p_slug:slug,p_page:page,...args});
+  if(!root.isConnected||n!==version)return;
+  if(!data){root.remove();return}
+  if(!data.requests)return;
+  current=page;
+  const signature=JSON.stringify([page,data]);
+  if(signature===last)return;
+  last=signature;
+  const latest=data.requests.filter(x=>x.decided_at).sort((a,b)=>Date.parse(b.decided_at)-Date.parse(a.decided_at))[0];
+  const key=JSON.stringify([latest?.decided_at,data.balance,data.ceiling]);
+  if(previous&&previous!==key)notice((latest&&JSON.parse(previous)[0]!==latest.decided_at?debtStates[latest.state]+' · ':'')+'Encours '+euros(data.balance)+(debtNear(data)?' · Plafond proche':''));
+  previous=key;
+  const draft=root.querySelector('form');
+  const product=draft?.elements.product.value,qty=draft?.elements.qty.value;
+  const opened=root.querySelector('details')?.open;
+  root.innerHTML=`<strong>Mon encours · ${euros(data.balance)}</strong>
+   <p>${data.ceiling==null?'Sans plafond':'Plafond '+euros(data.ceiling)}</p>
+   ${debtNear(data)?'<p class="debt-warning">'+(data.balance>=data.ceiling?'Plafond atteint':'Plafond proche')+' · disponible '+euros(data.ceiling-data.balance)+'</p>':''}
+   ${data.products.length?`<details><summary>Demander de la marchandise</summary>
+   <form><label>Produit<select name="product">${data.products.map(x=>'<option value="'+e(x.id)+'" data-price="'+x.price+'">'+e(x.name)+' · '+euros(x.price)+' / '+e(x.unit)+'</option>').join('')}</select></label>
+   <label>Quantité<input type="number" inputmode="decimal" min="0.001" step="0.001" required name="qty"></label>
+   <output></output><small>La demande augmente ton encours uniquement après validation du commerce.</small><button>Envoyer la demande</button></form></details>`:''}
+   ${data.requests.length?'<details><summary>Mes demandes et encaissements · '+data.requests.filter(x=>x.state==='pending').length+' en attente</summary>'+data.requests.map(x=>'<p>'+e(x.label)+' · '+euros(x.amount+x.prior)+'<br>'+debtStates[x.state]+' · '+debtDate(x.decided_at||x.created_at)+'</p>').join('')+'</details>':''}
+   <details data-history ${page?'open':''}><summary>Historique depuis le rattachement</summary>
+   ${data.entries.slice(0,20).map(x=>'<p>'+debtDate(x.created_at)+' · '+({opening:'Solde initial',correction:'Correction',supply:'Fourniture',order:'Commande à crédit',payment:'Règlement',receipt:'Règlement commande'})[x.kind]+' · '+e(x.label)+' <b>'+euros(x.amount)+'</b></p>').join('')||'<p>Aucun mouvement.</p>'}
+   <div class="actions"><button data-shift="-1" ${page?'':'hidden'}>Précédent</button><button data-shift="1" ${data.entries.length>20?'':'hidden'}>Suivant</button></div></details>`;
+  root.querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>load(page+Number(b.dataset.shift)).catch(err=>notice(err.message)));
+  const form=root.querySelector('form');if(!form)return;
+  if(opened)form.parentElement.open=true;
+  if(product&&[...form.elements.product.options].some(o=>o.value===product)){
+   form.elements.product.value=product;form.elements.qty.value=qty;
+  }
+  const price=()=>Number(form.elements.product.selectedOptions[0].dataset.price);
+  const total=()=>euros(Math.round(price()*Number(form.elements.qty.value)));
+  form.oninput=()=>form.querySelector('output').textContent='Montant · '+total();
+  form.oninput();
+  form.onsubmit=async ev=>{
+   ev.preventDefault();if(sending||!confirm('Demander cette fourniture de '+total()+' ?'))return;
+   sending=true;form.querySelector('button').disabled=true;
+   try{
+    await load(0,{p_product:form.elements.product.value,p_qty:form.elements.qty.value,p_price:price()});
+    const newForm=root.querySelector('form');
+    if(newForm){newForm.reset();newForm.parentElement.open=false;newForm.oninput()}
+    notice('Demande envoyée au commerce.');
+   }catch(err){notice(err.message)}finally{sending=false;form.querySelector('button').disabled=false}
+  };
+ };
+ debtPoll(root,()=>sending?null:load(),notice);
+}
+async function debtDriver(card,o,token,allowed,refresh,notice){
+ let part=card.querySelector('.driver-debt');
+ if(!allowed||o.status!=='in_delivery'||!o.approved){part?.remove();return}
+ if(!part){part=document.createElement('div');part.className='driver-debt';card.append(part)}
+ if(part.busy||part.dataset.skip)return;
+ const args={p_token:token,p_order:o.id};
+ part.busy=true;
+ try{
+  const result=await db.rpc('platform_debt_driver',args);
+  if(!part.isConnected)return;
+  if(!result||result.total==null){part.replaceChildren();part.dataset.skip='1';return}
+  const marker=result.state||'open';
+  if(part.dataset.state===marker)return;
+  part.dataset.state=marker;
+  if(marker==='pending'){part.innerHTML='<p class="debt-warning">Encaissement transmis · validation en attente</p>';return}
+  part.innerHTML=`<details class="debt-ticket"><summary>Déclarer un encaissement</summary>
+    <form><label>Reçu pour cette livraison (€)<input name="amount" type="number" min="0" max="${result.total/100}" step="0.01" value="${result.total/100}" inputmode="decimal" required></label>
+    <label>Reçu pour une dette antérieure (€)<input name="prior" type="number" min="0" step="0.01" value="0" inputmode="decimal" required></label>
+    <label>Mode<select name="method"><option value="cash">Espèces</option><option value="card">Carte</option></select></label><button>Transmettre au commerce</button></form></details>`;
+  if(marker==='refused'){part.insertAdjacentHTML('afterbegin','<p class="debt-warning">Déclaration refusée. Vérifiez les montants avant de renvoyer.</p>');notice('Encaissement refusé. Nouvelle déclaration possible.')}
+  const form=part.querySelector('form');
+  form.onsubmit=async ev=>{
+   ev.preventDefault();if(part.busy)return;
+   const f=new FormData(form),p_amount=debtMoney(f.get('amount')),p_prior=debtMoney(f.get('prior'));
+   if(p_amount+p_prior<=0)return notice('Indiquez le montant reçu.');
+   if(!confirm('Confirmer la remise au client et déclarer '+euros(p_amount+p_prior)+' reçus ?'))return;
+   part.busy=true;
+   try{
+    await db.rpc('platform_debt_driver',{...args,p_amount,p_prior,p_method:f.get('method')});
+    part.innerHTML='<p class="debt-warning">Encaissement transmis · validation en attente</p>';part.dataset.state='pending';
+    await refresh();
+   }catch(err){notice(err.message)}finally{part.busy=false}
+  }
+ }catch(err){if(!part.dataset.error)notice(err.message);part.dataset.error='1'}finally{part.busy=false}
 }

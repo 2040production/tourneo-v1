@@ -258,3 +258,18 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .debt-panel>p{margin:14px 0;color:#c5d5eb}
 .debt-panel>label{margin-top:16px}
 .debt-panel summary{color:#d0dcff}
+
+.debt-count{display:inline-block;min-width:22px;border-radius:20px;padding:2px 6px;margin-left:6px;color:#271405;background:#ffd18d;font-weight:800}
+.debt-ticket,.debt-warning{border:1px solid #536e9a;background:#11243e;color:#eef6ff;padding:14px;border-radius:14px;margin:12px 0;overflow-wrap:anywhere}
+.debt-warning{background:#402f1a;border-color:#956636;color:#ffdea0}
+.debt-ticket .actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.client-balance details,.debt-ticket details{margin-top:10px}
+.client-balance summary,.debt-ticket summary{cursor:pointer;padding:12px 0;min-height:46px;font-weight:700}
+.client-balance p,.debt-ticket p{margin:8px 0}
+.client-balance form,.thread .driver-debt form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.client-balance :is(input,button,select),.driver-debt :is(input,button,select){min-height:46px;max-width:100%;width:100%;min-width:0;font-size:16px}
+.client-balance,.driver-debt{min-width:0;overflow-wrap:anywhere}
+
+#connected-area .debt-panel article.debt-ticket{padding:16px;display:block}
+.debt-panel .debt-ticket .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.debt-panel .debt-ticket .actions button{margin:0;padding:10px 6px}
