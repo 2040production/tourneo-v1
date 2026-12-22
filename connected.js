@@ -21,7 +21,7 @@ export async function openConnected(host,notice){
  if(invitation){
   history.replaceState(null,'',location.pathname);
   if(!/^[a-f0-9-]{72}$/.test(invitation)){host.textContent='Invitation invalide.';return;}
-  host.querySelector('h1').textContent=team?'Invitation collaborateur':'Invitation commerçant';
+  host.querySelector('h1').textContent=team?'Invitation à rejoindre l’équipe':'Invitation commerçant';
   loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’adresse vérifiée de votre invitation. Vérifiez le nom de l’entreprise avant de confirmer.</p>');
   loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
  }
@@ -42,7 +42,7 @@ export async function openConnected(host,notice){
    if(invitation){
     const accept=p_confirm=>db.rpc(team?'platform_join_team':'platform_accept_invite',{p_token:invitation,p_confirm});
     const info=await accept(false);
-    if(!confirm(team?'Rejoindre '+info.name+' comme collaborateur ?':'Administrer '+info.name+' · '+planLabel(info.plan)+' · '+euros(info.fee)+' par mois ?')){db.logout();return;}
+    if(!confirm(team?'Rejoindre '+info.name+' comme membre de l’équipe ?':'Administrer '+info.name+' · '+planLabel(info.plan)+' · '+euros(info.fee)+' par mois ?')){db.logout();return;}
     const created=await accept(true);
     await dashboard('overview',created.id);
    }else await dashboard();
@@ -53,7 +53,7 @@ export async function openConnected(host,notice){
   const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
-  const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
+  const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['debtors','Collaborateurs','users'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
   if(!items.some(x=>x[0]===tab))tab=items[0][0];
   clearInterval(openConnected.timer);
   if(!operator&&chosen){
@@ -82,6 +82,7 @@ export async function openConnected(host,notice){
   }
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
+  if(tab==='debtors'&&!staff)return debtorPanel(area,chosen,notice);
   if(tab==='team')return teamPanel(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
@@ -703,8 +704,8 @@ async function attachPush(card,token,id,notice){
 async function teamPanel(area,tenant,notice){
  const call=(p_action,args={})=>db.rpc('platform_team',{p_tenant:tenant,p_action,...args});
  area.innerHTML=`<section class="panel owner-directory"><h2>Équipe</h2>
- <p>Un collaborateur peut consulter les données de l’entreprise, dont les commandes, les stocks et les ventes, et enregistrer des ventes. La gestion des accès reste réservée aux administrateurs.</p>
- <form><label>E-mail du collaborateur<input type="email" name="email" required maxlength="254"></label><button>Créer un lien privé</button></form>
+ <p>Un membre peut consulter les données de l’entreprise, dont les commandes, les stocks et les ventes, et enregistrer des ventes. La gestion des accès reste réservée aux administrateurs.</p>
+ <form><label>E-mail du membre<input type="email" name="email" required maxlength="254"></label><button>Créer un lien privé</button></form>
  <div id="team-link" hidden><p>Valable 48 h pour cette adresse vérifiée. Copiez ce lien avant de quitter la page et transmettez-le uniquement au destinataire.</p><input aria-label="Lien privé" readonly><button>Copier le lien</button></div>
  <div id="roster" aria-live="polite">Chargement…</div></section>`;
  const form=area.querySelector('form'),link=area.querySelector('#team-link'),box=area.querySelector('#roster');
@@ -712,7 +713,7 @@ async function teamPanel(area,tenant,notice){
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);copy.textContent='Copié';}catch{input.select();}};
  async function load(){
   const {members,links}=await call('list');
-  box.innerHTML='<h3>Membres ('+members.length+')</h3>'+members.map(m=>'<div class="owner-row"><strong>'+e(m.email)+'</strong><span>'+(m.role==='admin'?'Administrateur':'Collaborateur')+'</span>'+(m.role==='staff'?'<button class="secondary" data-remove="'+e(m.id)+'">Retirer l’accès</button>':'')+'</div>').join('')+
+  box.innerHTML='<h3>Membres ('+members.length+')</h3>'+members.map(m=>'<div class="owner-row"><strong>'+e(m.email)+'</strong><span>'+(m.role==='admin'?'Administrateur':'Membre')+'</span>'+(m.role==='staff'?'<button class="secondary" data-remove="'+e(m.id)+'">Retirer l’accès</button>':'')+'</div>').join('')+
   '<h3>Invitations en attente</h3>'+(links.map(l=>'<div class="owner-row"><strong>'+e(l.email)+'</strong><span>Expire le '+new Date(l.expires).toLocaleString('fr-FR')+'</span><button class="secondary" data-cancel="'+e(l.id)+'">Révoquer</button></div>').join('')||'<p>Aucun lien actif.</p>');
   box.querySelectorAll('button').forEach(button=>button.onclick=async()=>{
    const address=button.parentElement.querySelector('strong').textContent;
@@ -1110,6 +1111,7 @@ function customerArea(host,slug,notice){
   const labels={active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'};
   const link=account.code?url+'&parrain='+encodeURIComponent(account.code):'';
   box.innerHTML=`<div class="actions"><button data-act="read" class="secondary">Actualiser</button><button data-act="logout" class="secondary">Déconnexion</button></div>
+   ${account.debt?'<div class="client-balance"><strong>Mon encours · '+euros(account.debt.balance)+'</strong><br>'+(account.debt.ceiling==null?'Sans plafond':'Plafond '+euros(account.debt.ceiling))+'</div>':''}
    <h2>${account.points} point(s)</h2><p>${account.buyer?account.buyer+' point(s) par commande livrée d’un montant positif.':'Gain de points client désactivé.'}</p>
    ${account.linked?'<p>Votre parrainage est enregistré.</p>':''}
    ${account.sponsor||link?`<h3>Parrainage · ${account.referrals} filleul(s)</h3><p>${account.sponsor?account.sponsor+' point(s) à chaque livraison éligible de vos filleuls.':'Programme en pause.'}</p>
@@ -1135,4 +1137,93 @@ function customerArea(host,slug,notice){
   if(working)throw Error('Patientez pendant la connexion.');
   return account?db.rpc('platform_customer_checkout',{...args,p_ref:f.has('useRef')?ref:null}):db.rpc('platform_checkout',args);
  }};
+}
+
+// Encours commerciaux. Accès réservé aux administrateurs de l’entreprise.
+async function debtorPanel(area,tenant,notice){
+ const call=(p_action,p_data={})=>db.rpc('platform_debtors',{p_tenant:tenant,p_action,p_data});
+ const cents=value=>Math.round(Number(value)*100);
+ const date=value=>new Date(value).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+ const money=(name,label,value='',optional=false)=>`<label>${label}<input type="number" inputmode="decimal" step="0.01" min="${name==='amount'&&value===''?'0.01':'0'}" max="999999999.99" name="${name}" value="${value}" ${optional?'placeholder="Sans plafond"':'required'}></label>`;
+ const cap=value=>money('ceiling','Plafond (€)',value==null?'':value/100,true);
+ const add=money('amount','Montant (€)');
+ const titles={opening:'Solde initial',supply:'Marchandise fournie',payment:'Règlement',correction:'Correction',order:'Commande à crédit',receipt:'Règlement commande'};
+ let selected=null,term='',sequence=0,saving=false;
+ area.innerHTML='<section class="panel debt-panel" aria-label="Collaborateurs"></section>';
+ const box=area.firstElementChild;
+ function error(err){notice(err.message||'Chargement impossible.');}
+ function bind(){
+  box.querySelectorAll('form').forEach(form=>form.onsubmit=async ev=>{
+   ev.preventDefault();if(saving)return;
+   const data=Object.fromEntries(new FormData(form)), action=form.dataset.action;
+   if(action!=='create'){data.id=selected;data.revision=Number(form.dataset.rev);}
+   if('ceiling' in data)data.ceiling=data.ceiling===''?null:cents(data.ceiling);
+   if('amount' in data)data.amount=cents(data.amount);
+   if(action==='correction')data.amount*=Number(data.direction);
+   if(action==='payment'&&!data.order)delete data.order;
+   if(action==='supply'){
+    const option=form.elements.product.selectedOptions[0];
+    data.price=Number(option.dataset.price);
+    if(!confirm('Retirer '+data.qty+' unité(s) du stock central et ajouter '+euros(Math.round(data.qty*data.price))+' à cet encours ?'))return;
+   }
+   if(action==='link'&&!confirm('Donner à '+data.email+' la consultation de ce solde et du plafond ? Les nouvelles livraisons à crédit seront rattachées à cette fiche.'))return;
+   if(action==='unlink'&&!confirm('Retirer l’accès au solde et arrêter le rattachement des futures livraisons ? Les dettes existantes seront conservées.'))return;
+   if(['payment','correction'].includes(action)&&!confirm((action==='payment'?'Enregistrer le règlement de ':'Appliquer la correction de ')+euros(data.amount)+' ?'))return;
+   saving=true;
+   const submit=form.querySelector('button');submit.disabled=true;
+   const before=sequence;
+   try{
+    const id=await call(action,data);
+    if(before===sequence&&box.isConnected){notice('Enregistré.');await render(id);}
+   }catch(err){error(err)}finally{saving=false;submit.disabled=false;}
+  });
+ }
+ async function render(id=null,page=0){
+  const current=++sequence;
+  selected=id;
+  box.innerHTML='<p role="status">Chargement…</p>';
+  try{
+   if(!id){
+    const people=await call('list');
+    if(current!==sequence)return;
+    box.innerHTML=`<h2>Collaborateurs</h2>
+    <div class="debt-total">Total à recevoir<strong>${euros(people.reduce((s,d)=>s+d.balance,0))}</strong>${people.filter(d=>d.balance>0).length} fiche(s) avec un solde</div>
+    <details><summary>Créer une fiche</summary><form data-action="create">
+    <label>Nom ou pseudo<input name="name" required maxlength="90"></label>${money('amount','Dette initiale (€)',0)}${cap()}
+    <small>Plafond vide pour un encours libre, zéro pour bloquer tout nouveau crédit.</small><button>Créer la fiche</button></form></details>
+    <label>Rechercher<input type="search" placeholder="Nom ou pseudo" value="${e(term)}"></label><div class="debt-list"></div>`;
+    const filter=box.querySelector('[type=search]'),list=box.querySelector('.debt-list');
+    filter.oninput=()=>{
+     term=filter.value;
+     list.innerHTML=people.filter(d=>d.name.toLowerCase().includes(term.trim().toLowerCase())).map(d=>
+      `<button class="secondary debt-row" data-id="${e(d.id)}"><span>${e(d.name)}<small>${d.linked?'Compte lié':'Fiche indépendante'} · ${d.ceiling==null?'Sans plafond':'Plafond '+euros(d.ceiling)}</small></span><b>${euros(d.balance)} ›</b></button>`).join('')||'<p>Aucune fiche trouvée.</p>';
+     list.querySelectorAll('button').forEach(b=>b.onclick=()=>render(b.dataset.id));
+    };
+    filter.oninput();bind();return;
+   }
+   const [d,products]=await Promise.all([call('read',{id,page}),db.listProducts(tenant)]);
+   if(current!==sequence)return;
+   const form=(key,title,fields,submit)=>`<details><summary>${title}</summary><form data-action="${key}" data-rev="${d.revision}">${fields}<button>${submit}</button></form></details>`;
+   const choices=products.filter(p=>p.quantity>0&&p.price_cents>0).map(p=>`<option value="${e(p.id)}" data-price="${p.price_cents}">${e(p.name)} · ${euros(p.price_cents)} / ${e(p.unit)} · stock ${p.quantity}</option>`).join('');
+   box.innerHTML=`<div class="actions"><button class="secondary" data-back>‹ Collaborateurs</button><button class="secondary" data-refresh>Actualiser</button></div>
+    <h2>${e(d.name)}</h2><div class="debt-total">Reste à recevoir<strong>${euros(d.balance)}</strong>
+    ${d.ceiling==null?'Sans plafond':'Disponible '+euros(d.ceiling-d.balance)+' sur '+euros(d.ceiling)}</div>
+    <p>Hors commandes · ${euros(d.direct)}<br>Commandes impayées · ${euros(d.balance-d.direct)}</p>
+    ${d.balance?form('payment','Enregistrer un règlement',`<label>À déduire de<select name="order">${d.direct?'<option value="">Hors commandes · '+euros(d.direct)+'</option>':''}${d.open.map(o=>'<option value="'+e(o.id)+'">'+date(o.at)+' · '+e(o.name)+' · '+euros(o.due)+' · '+e(o.id.slice(0,6))+'</option>').join('')}</select></label>${add}<label>Mode<select name="method"><option value="cash">Espèces</option><option value="card">Carte</option></select></label>`,'Enregistrer le règlement'):''}
+    ${choices?form('supply','Confier de la marchandise',`<label>Stock central<select name="product">${choices}</select></label><label>Quantité<input type="number" name="qty" min="0.001" step="0.001" inputmode="decimal" required></label><output></output><small>Pour les fournitures directes uniquement. Ne ressaisissez pas une commande livrée.</small>`,'Confirmer la fourniture'):'<p>Aucun produit en stock avec un tarif positif.</p>'}
+    ${form('ceiling','Plafond d’encours',cap(d.ceiling)+'<small>Laissez vide pour retirer la limite.</small>','Enregistrer le plafond')}
+    ${d.email?form('unlink','Compte client lié',`<p>${e(d.email)}</p>`,'Dissocier le compte'):form('link','Lier un compte client','<label>E-mail vérifié du client<input type="email" name="email" required></label><small>Le client doit avoir ouvert son compte dans cette boutique. Seuls les impayés des prochaines livraisons du compte lié seront ajoutés. Aucun accès à l’équipe.</small>','Lier le compte')}
+    ${form('correction','Corriger le solde hors commandes',`<label>Opération<select name="direction"><option value="-1">Diminuer</option><option value="1">Augmenter</option></select></label>${add}<label>Motif<input name="note" required minlength="3" maxlength="160"></label><small>Cette écriture conserve l’historique et ne modifie pas le stock.</small>`,'Appliquer la correction')}
+    <h3>Historique</h3>${d.entries.slice(0,20).map(x=>`<div class="debt-row"><span>${titles[x.kind]||"Mouvement"}<small>${e(x.label)}${x.order_id?' · '+e(x.order_id.slice(0,6)):''}<br>${date(x.created_at)}</small></span><b class="${x.amount<0?'debt-paid':''}">${x.amount>0?'+':''}${euros(x.amount)}</b></div>`).join('')||'<p>Aucun mouvement.</p>'}
+    <div class="actions"><button data-prev class="secondary" ${page?'':'hidden'}>Précédent</button><button data-next class="secondary" ${d.entries.length>20?'':'hidden'}>Suivant</button></div>`;
+   box.querySelector('[data-back]').onclick=()=>render();
+   box.querySelector('[data-refresh]').onclick=()=>render(id);
+   box.querySelector('[data-prev]').onclick=()=>render(id,page-1);
+   box.querySelector('[data-next]').onclick=()=>render(id,page+1);
+   const supply=box.querySelector('[data-action=supply]');
+   if(supply)supply.oninput=()=>supply.querySelector('output').textContent='À ajouter · '+euros(Math.round(Number(supply.elements.qty.value)*Number(supply.elements.product.selectedOptions[0].dataset.price)));
+   bind();
+  }catch(err){if(current===sequence){box.innerHTML='<button>Retour aux collaborateurs</button>';box.firstChild.onclick=()=>render();error(err)}}
+ }
+ await render();
 }
