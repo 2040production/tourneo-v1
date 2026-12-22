@@ -25,7 +25,52 @@ async function request(path,body,authenticated=true){
  }
  return data;
 }
-export async function login(email,password){session=await request('/auth/v1/token?grant_type=password',{email,password},false);return session.user.id;}
+const smsEnabled=false;
+export function identifier(value){
+ const id=value.trim().toLowerCase();
+ if(/^[a-z][a-z0-9_]{2,29}$/.test(id))return id;
+ if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)&&!id.endsWith('@id.tourneo.invalid'))return id;
+ const phone=id.replace(/[\s().-]/g,'').replace(/^00/,'+').replace(/^0([67]\d{8})$/,'+33$1');
+ if(/^\+[1-9]\d{7,14}$/.test(phone)){
+  if(!smsEnabled)throw Error('SMS indisponibles pour le moment. Utilisez un pseudo ou un e-mail.');
+  return phone;
+ }
+ throw Error('Pseudo de 3 à 30 caractères, commençant par une lettre. Lettres sans accent, chiffres et _ autorisés.');
+}
+export async function authenticate(form,signup,status){
+ const id=identifier(form.elements.email.value),password=form.elements.password.value;
+ const phone=id.startsWith('+'),mail=id.includes('@');
+ const credentials=phone?{phone:id,password}:{email:mail?id:id+'@id.tourneo.invalid',password};
+ const otp=form.elements.otp;
+ if(otp&&form.dataset.phone===id){
+  session=await request('/auth/v1/verify',{phone:id,token:otp.value.trim(),type:'sms'},false);
+  return !!session.access_token;
+ }
+ if(signup){
+  if(password.length<10)throw Error('Choisissez au moins 10 caractères.');
+  if(mail){
+   if(confirm('Demander un e-mail de confirmation à '+id+' ?')){
+    await register(id,password);
+    status.textContent='Confirmez votre adresse puis rouvrez le lien initial pour vous connecter.';
+   }else status.textContent='';
+   return false;
+  }
+  if(phone){
+   await request('/auth/v1/signup',{...credentials,channel:'sms'},false);
+   form.dataset.phone=id;
+   form.querySelector('button').insertAdjacentHTML('beforebegin','<label>Code SMS<input name="otp" inputmode="numeric" autocomplete="one-time-code" required></label>');
+   form.elements.email.oninput=()=>{form.elements.otp?.parentElement.remove();delete form.dataset.phone;form.querySelector('[value=signup]').hidden=false;form.querySelector('button').textContent='Se connecter';status.textContent='';};
+   form.querySelector('[value=signup]').hidden=true;
+   form.querySelector('button').textContent='Valider le code';
+   form.elements.otp.focus();
+   status.textContent='Saisissez le code reçu par SMS.';
+   return false;
+  }
+  await request('/functions/v1/signup-v1',{handle:id,password},false);
+ }
+ session=await request('/auth/v1/token?grant_type=password',credentials,false);
+ return true;
+}
 export function logout(){session=null;}
 export const rpc=(name,args)=>request('/rest/v1/rpc/'+name,args);
 export const invite=body=>request('/functions/v1/invite-tenant-admin',body);

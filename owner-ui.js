@@ -28,7 +28,7 @@ export function ownerArea(area,tenants,tab,refresh,notice,state={}){
  '<div class="owner-tools"><label>Rechercher<input id="company-search" type="search" placeholder="Nom ou adresse courte"></label><label>Filtrer<select id="company-filter"><option value="">Toutes les entreprises'+(billing?' payantes':'')+'</option>'+
  (billing?'<option value="late">Échéance dépassée</option><option value="today">Aujourd’hui</option><option value="future">À venir</option>':'<option value="active">Actives</option><option value="suspended">Suspendues</option><option value="free">Gratuit</option><option value="premium">Premium</option>')+
  '</select></label></div><p role="status" id="company-count"></p><div id="company-detail"></div><div id="company-list"></div></section>'+
- '<section class="panel" id="pending"></section><dialog><form><h2>Créer une entreprise</h2><label>Nom<input name="name" required maxlength="100"></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Formule<select name="plan">'+options('free')+'</select></label><label>E-mail du premier admin<input name="email" type="email" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><div class="actions"><button type="button" class="secondary" id="cancel">Annuler</button><button value="manual">Générer un lien privé</button><button value="email" hidden class="secondary">Inviter par e-mail</button></div></form></dialog>';
+ '<section class="panel" id="pending"></section><dialog><form><h2>Créer une entreprise</h2><label>Nom<input name="name" required maxlength="100"></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Formule<select name="plan">'+options('free')+'</select></label><label>Pseudo ou e-mail du premier admin<input name="email" type="text" autocapitalize="none" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><div class="actions"><button type="button" class="secondary" id="cancel">Annuler</button><button value="manual">Générer un lien privé</button><button value="email" hidden class="secondary">Inviter par e-mail</button></div></form></dialog>';
  const d=area.querySelector('dialog');area.querySelector('#owner-new').onclick=()=>{
   d.showModal();
   const button=d.querySelector('[value=email]');
@@ -61,7 +61,9 @@ export function ownerArea(area,tenants,tab,refresh,notice,state={}){
   form.dataset.busy='1';d.querySelectorAll('button').forEach(b=>b.disabled=true);
   const input={name:f.get('name'),slug:f.get('slug'),email:f.get('email'),plan:f.get('plan'),shop:f.has('shop')};
   try{
+   input.email=db.identifier(input.email);
    if(ev.submitter?.value==='email'){
+    if(!input.email.includes('@'))throw Error('Pour un pseudo, choisissez le lien privé.');
     if(!confirm('Envoyer une invitation par e-mail à '+input.email+' ?'))return;
     await db.invite(input);notice('Invitation envoyée.');await refresh();return;
    }

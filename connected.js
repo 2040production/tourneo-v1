@@ -13,7 +13,7 @@ export async function openConnected(host,notice){
   if(token.length!==72){host.textContent='Lien invalide.';return;}
   conversation(host,token,null,notice);return;
  }
- host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>E-mail<input name="email" type="email" required></label><label>Mot de passe<input name="password" type="password" required></label><button>Se connecter</button></form></section>';
+ host.innerHTML='<div class="eyebrow">ESPACE SÉCURISÉ</div><h1>Connexion</h1><section class="panel"><form><label>Pseudo ou e-mail<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label><label>Mot de passe<input name="password" type="password" required></label><small>Un pseudo suffit. Sans coordonnées, le mot de passe oublié ne peut pas être récupéré.</small><button>Se connecter</button></form></section>';
  const shopSlug=new URLSearchParams(location.search).get('boutique');
  if(shopSlug)return publicStore(host,shopSlug,notice);
  const params=new URLSearchParams(location.hash.slice(1)),team=params.has('equipe'),invitation=params.get(team?'equipe':'entreprise');
@@ -22,23 +22,16 @@ export async function openConnected(host,notice){
   history.replaceState(null,'',location.pathname);
   if(!/^[a-f0-9-]{72}$/.test(invitation)){host.textContent='Invitation invalide.';return;}
   host.querySelector('h1').textContent=team?'Invitation à rejoindre l’équipe':'Invitation commerçant';
-  loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’adresse vérifiée de votre invitation. Vérifiez le nom de l’entreprise avant de confirmer.</p>');
-  loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
+  loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’identifiant de votre invitation. Vérifiez le nom de l’entreprise avant de confirmer.</p>');
  }
+ loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
  loginForm.onsubmit=async ev=>{
-  ev.preventDefault();const f=new FormData(loginForm),email=f.get('email'),password=f.get('password');
+  ev.preventDefault();
   if(loginForm.dataset.busy)return;
   loginForm.dataset.busy='1';
   loginForm.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
-   if(invitation&&ev.submitter?.value==='signup'){
-    if(password.length<10)throw Error('Choisissez au moins 10 caractères.');
-    if(!confirm('Demander un e-mail de confirmation à '+email+' ?'))return;
-    await db.register(email,password);
-    loginForm.querySelector('[role=status]').textContent='Si le compte est nouveau, confirmez votre adresse par e-mail puis rouvrez le lien privé. Si vous avez déjà un compte, connectez-vous.';
-    return;
-   }
-   await db.login(email,password);
+   if(!await db.authenticate(loginForm,ev.submitter?.value==='signup',loginForm.querySelector('[role=status]')))return;
    if(invitation){
     const accept=p_confirm=>db.rpc(team?'platform_join_team':'platform_accept_invite',{p_token:invitation,p_confirm});
     const info=await accept(false);
@@ -52,6 +45,11 @@ export async function openConnected(host,notice){
  async function dashboard(tab='overview',chosen='',ownerState={}){
   const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
+  if(!operator&&!chosen){
+   host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Ouvrez une boutique ou utilisez votre lien privé pour rejoindre une entreprise.</p><button>Se déconnecter</button></section>';
+   host.querySelector('button').onclick=()=>{db.logout();openConnected(host,notice);};
+   return;
+  }
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
   const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['debtors','Collaborateurs','users'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
   if(!items.some(x=>x[0]===tab))tab=items[0][0];
@@ -76,7 +74,7 @@ export async function openConnected(host,notice){
   if(operator){
    if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
    if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
-   else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" type="email" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
+   else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
    area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
    area.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const t=tenants.find(t=>t.id===b.dataset.id);try{await db.rpc('platform_update_tenant',{p_id:t.id,p_status:b.dataset.action==='status'?(t.status==='active'?'suspended':'active'):t.status,p_shop:b.dataset.action==='shop'?!t.shop_enabled:t.shop_enabled,p_paid:b.dataset.action==='paid'?!t.paid:t.paid});await dashboard(tab);notice('Modifications enregistrées.');}catch(err){notice(err.message);}});
    return;
@@ -706,8 +704,8 @@ async function teamPanel(area,tenant,notice){
  const call=(p_action,args={})=>db.rpc('platform_team',{p_tenant:tenant,p_action,...args});
  area.innerHTML=`<section class="panel owner-directory"><h2>Équipe</h2>
  <p>Un membre peut consulter les données de l’entreprise, dont les commandes, les stocks et les ventes, et enregistrer des ventes. La gestion des accès reste réservée aux administrateurs.</p>
- <form><label>E-mail du membre<input type="email" name="email" required maxlength="254"></label><button>Créer un lien privé</button></form>
- <div id="team-link" hidden><p>Valable 48 h pour cette adresse vérifiée. Copiez ce lien avant de quitter la page et transmettez-le uniquement au destinataire.</p><input aria-label="Lien privé" readonly><button>Copier le lien</button></div>
+ <form><label>Pseudo ou e-mail du membre<input type="text" autocapitalize="none" spellcheck="false" name="email" required maxlength="254"></label><button>Créer un lien privé</button></form>
+ <div id="team-link" hidden><p>Valable 48 h pour cet identifiant. Copiez ce lien avant de quitter la page et transmettez-le uniquement au destinataire.</p><input aria-label="Lien privé" readonly><button>Copier le lien</button></div>
  <div id="roster" aria-live="polite">Chargement…</div></section>`;
  const form=area.querySelector('form'),link=area.querySelector('#team-link'),box=area.querySelector('#roster');
  const input=link.querySelector('input'),copy=link.querySelector('button');
@@ -728,7 +726,7 @@ async function teamPanel(area,tenant,notice){
  }
  form.onsubmit=async ev=>{
   ev.preventDefault();const button=form.querySelector('button');if(button.disabled)return;
-  const p_email=form.elements.email.value.trim().toLowerCase();
+  let p_email;try{p_email=db.identifier(form.elements.email.value);}catch(err){notice(err.message);return;}
   button.disabled=true;
   try{
    const token=await call('invite',{p_email});
@@ -1088,21 +1086,15 @@ function customerArea(host,slug,notice){
  };
  function signIn(){
   box.innerHTML=`<p>${ref?'Lien de parrainage reçu. Connectez-vous avant votre première commande. ':''}Compte Tourneo · Historique et points propres à cette boutique. La connexion reste active sur cette page.</p>
-   <form><label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+   <form><label>Pseudo ou e-mail<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label>
    <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
-   <button>Se connecter</button><button class="secondary" value="signup">Créer mon compte</button></form><p role="status"></p>`;
+   <small>Un pseudo suffit. Sans coordonnées, le mot de passe oublié ne peut pas être récupéré.</small><button>Se connecter</button><button class="secondary" value="signup">Créer mon compte</button></form><p role="status"></p>`;
   const form=box.querySelector('form'),status=box.querySelector('[role=status]');
   form.onsubmit=async ev=>{
    ev.preventDefault();if(working)return;
-   const f=new FormData(form),email=f.get('email').trim(),password=f.get('password');
    working=true;status.textContent='Connexion…';
    try{
-    if(ev.submitter?.value==='signup'){
-     if(password.length<10)throw Error('Choisissez au moins 10 caractères.');
-     await db.register(email,password);
-     status.textContent='Si nécessaire, confirmez votre e-mail puis revenez sur cette page pour vous connecter.';return;
-    }
-    await db.login(email,password);await load('read',0);
+    if(await db.authenticate(form,ev.submitter?.value==='signup',status))await load('read',0);
    }catch(err){db.logout();status.textContent=err.message;}finally{working=false;}
   };
   checkoutInfo();
@@ -1168,6 +1160,7 @@ async function debtorPanel(area,tenant,notice){
     data.price=Number(option.dataset.price);
     if(!confirm('Retirer '+data.qty+' unité(s) du stock central et ajouter '+euros(Math.round(data.qty*data.price))+' à cet encours ?'))return;
    }
+   if(action==='link')data.email=db.identifier(data.email);
    if(action==='link'&&!confirm('Donner à '+data.email+' la consultation de ce solde et du plafond ? Les nouvelles livraisons à crédit seront rattachées à cette fiche.'))return;
    if(action==='unlink'&&!confirm('Retirer l’accès au solde et arrêter le rattachement des futures livraisons ? Les dettes existantes seront conservées.'))return;
    if(['payment','correction'].includes(action)&&!confirm((action==='payment'?'Enregistrer le règlement de ':'Appliquer la correction de ')+euros(data.amount)+' ?'))return;
@@ -1214,7 +1207,7 @@ async function debtorPanel(area,tenant,notice){
     ${d.balance?form('payment','Enregistrer un règlement',`<label>À déduire de<select name="order">${d.direct?'<option value="">Hors commandes · '+euros(d.direct)+'</option>':''}${d.open.map(o=>'<option value="'+e(o.id)+'">'+date(o.at)+' · '+e(o.name)+' · '+euros(o.due)+' · '+e(o.id.slice(0,6))+'</option>').join('')}</select></label>${add}<label>Mode<select name="method"><option value="cash">Espèces</option><option value="card">Carte</option></select></label>`,'Enregistrer le règlement'):''}
     ${choices?form('supply','Confier de la marchandise',`<label>Stock central<select name="product">${choices}</select></label><label>Quantité<input type="number" name="qty" min="0.001" step="0.001" inputmode="decimal" required></label><output></output><small>Pour les fournitures directes uniquement. Ne ressaisissez pas une commande livrée.</small>`,'Confirmer la fourniture'):'<p>Aucun produit en stock avec un tarif positif.</p>'}
     ${form('ceiling','Plafond d’encours',cap(d.ceiling)+'<small>Laissez vide pour retirer la limite.</small>','Enregistrer le plafond')}
-    ${d.email?form('unlink','Compte client lié',`<p>${e(d.email)}</p>`,'Dissocier le compte'):form('link','Lier un compte client','<label>E-mail vérifié du client<input type="email" name="email" required></label><small>Le client doit avoir ouvert son compte dans cette boutique. Seuls les impayés des prochaines livraisons du compte lié seront ajoutés. Aucun accès à l’équipe.</small>','Lier le compte')}
+    ${d.email?form('unlink','Compte client lié',`<p>${e(d.email)}</p>`,'Dissocier le compte'):form('link','Lier un compte client','<label>Pseudo ou e-mail du client<input type="text" autocapitalize="none" spellcheck="false" name="email" required></label><small>Le client doit avoir ouvert son compte dans cette boutique. Seuls les impayés des prochaines livraisons du compte lié seront ajoutés. Aucun accès à l’équipe.</small>','Lier le compte')}
     ${form('correction','Corriger le solde hors commandes',`<label>Opération<select name="direction"><option value="-1">Diminuer</option><option value="1">Augmenter</option></select></label>${add}<label>Motif<input name="note" required minlength="3" maxlength="160"></label><small>Cette écriture conserve l’historique et ne modifie pas le stock.</small>`,'Appliquer la correction')}
     <h3>Historique</h3>${d.entries.slice(0,20).map(x=>`<div class="debt-row"><span>${titles[x.kind]||"Mouvement"}<small>${e(x.label)}${x.order_id?' · '+e(x.order_id.slice(0,6)):''}<br>${date(x.created_at)}</small></span><b class="${x.amount<0?'debt-paid':''}">${x.amount>0?'+':''}${euros(x.amount)}</b></div>`).join('')||'<p>Aucun mouvement.</p>'}
     <div class="actions"><button data-prev class="secondary" ${page?'':'hidden'}>Précédent</button><button data-next class="secondary" ${d.entries.length>20?'':'hidden'}>Suivant</button></div>`;
