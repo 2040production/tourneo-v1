@@ -1,8 +1,8 @@
-import {attachAccounts,selfPay} from './driver-accounts.js?v=9e37b86c63d9a81e';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=9e37b86c63d9a81e';
-import * as db from './supabase-client.js?v=9e37b86c63d9a81e';
-import {ownerArea,planLabel} from './owner-ui.js?v=9e37b86c63d9a81e';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9e37b86c63d9a81e';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=b4ebbfc02a503879';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=b4ebbfc02a503879';
+import * as db from './supabase-client.js?v=b4ebbfc02a503879';
+import {ownerArea,planLabel} from './owner-ui.js?v=b4ebbfc02a503879';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=b4ebbfc02a503879';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -263,7 +263,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=9e37b86c63d9a81e');
+   const {mountEditor}=await import('./visual-editor.js?v=b4ebbfc02a503879');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -819,13 +819,13 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const picks=[];
  const texts=entries.map((r,i)=>{
   const t=orders?byId.get(r.tour_id):r,card=cards[i];
-  if((orders&&r.status==='cancelled'&&r.paid_cents==null)||(r.status==='active'&&!r.approved_at&&!r.tour_id&&(!orders||!r.data.source))){
+  if((orders&&r.status==='cancelled'&&r.paid_cents==null)||(r.status==='active'&&!r.approved_at&&!r.tour_id&&(!orders||!r.data.source||r.data.source==='web'))){
    const act=r.status==='cancelled'?(r.archived_at?'restore':'archive'):'edit';
    const btn=document.createElement('button');btn.className='secondary';btn.type='button';
    btn.textContent={edit:'Modifier',archive:'Archiver',restore:'Restaurer'}[act];
    card.append(btn);
    if(act==='edit'&&orders){
-    btn.dataset.correct=r.id;
+    btn.dataset.correct=r.id;btn.textContent='Modifier la commande';
     btn.onclick=()=>correctOrder(btn,r,tenant,()=>go('orders',state));
    }else btn.onclick=async()=>{
     const data={previous:r.name,oldAddress:r.data.address};
@@ -1543,6 +1543,7 @@ async function correctOrder(btn,r,tenant,reload){
  let products=[],changed=false;
  try{
   products=await db.listProducts(tenant);
+  if(r.data.source==='web'){form.elements.namedItem('name').maxLength=100;form.elements.namedItem('address').minLength=4;}
   const items=form.querySelector('[data-lines]');
   if(products.length&&(!r.lines||r.lines.every(l=>products.some(p=>p.id===l.id)))){
    items.innerHTML='<details><summary>Modifier les articles</summary><p>Une modification des quantités applique les tarifs actuels à toute la commande. Mettez zéro pour retirer un article.</p>'+products.map(p=>'<label>'+e(p.name)+' · '+euros(p.price_cents)+' / '+e(p.unit)+'<input type="number" step=".001" min="0" required value="'+Number(r.lines?.find(l=>l.id===p.id)?.qty||0)+'"></label>').join('')+'<output></output></details>';
