@@ -1,7 +1,7 @@
-import * as db from './supabase-client.js?v=a2607f7e5b309fd5';
-import {escapeHtml as e,euros} from './experience.js?v=a2607f7e5b309fd5';
-import {cents,stock,explain} from './core/tourneo.js?v=a2607f7e5b309fd5';
-const labels={salary:'Salaire mensuel',bonus:'Prime',payment:'Paiement au livreur',deduction:'Régularisation à déduire',opening:'Solde initial de caisse',handover:'Remise au commerce',correction:'Correction de caisse (+ ou −)',receipt:'Livraison en espèces'};
+import * as db from './supabase-client.js?v=74059590d20ffb23';
+import {escapeHtml as e,euros} from './experience.js?v=74059590d20ffb23';
+import {cents,stock,explain} from './core/tourneo.js?v=74059590d20ffb23';
+const labels={salary:'Salaire mensuel',bonus:'Prime',payment:'Paiement hors caisse',cash_pay:'Paiement depuis la caisse du livreur',deduction:'Régularisation à déduire',opening:'Solde initial de caisse',handover:'Remise au commerce',correction:'Correction de caisse (+ ou −)',receipt:'Livraison en espèces'};
 export function accountSummary(data){
  return '<div class="metrics">'+(data.cash==null?'':'<article class="metric"><small>Caisse</small><strong>'+euros(data.cash)+'</strong></article>')+
  '<article class="metric"><small>Reste à payer, reports inclus</small><strong>'+euros(data.due)+'</strong></article></div>'+
@@ -19,10 +19,12 @@ export function attachAccounts(area,tenant,notice,records=[]){
   const id=box.dataset.driverAccount;
   const host=box.querySelector('section');
   const account=(p_action,p_data={})=>db.rpc('platform_driver_account',{p_tenant:tenant,p_driver:id,p_action,p_data});
-  async function load(){
+  let page=0;
+  const moves=(p_action='moves',p_data={page})=>db.rpc('platform_tools',{p_tenant:tenant,p_id:id,p_action,p_data});
+  async function load(keep=false){
    host.textContent='Chargement…';
    try{
-    const [data,team,products,balances,reserved,history]=await Promise.all([account('read'),db.rpc('platform_team',{p_tenant:tenant,p_action:'list'}),db.listProducts(tenant),db.driverStock(tenant),db.rpc('platform_reservations',{p_tenant:tenant}),db.rpc('platform_driver_history',{p_tenant:tenant,p_driver:id})]);
+    const [data,team,products,balances,reserved,history]=await Promise.all([account('read'),db.rpc('platform_team',{p_tenant:tenant,p_action:'list'}),db.listProducts(tenant),db.driverStock(tenant),db.rpc('platform_reservations',{p_tenant:tenant}),moves()]);
     if(!box.isConnected)return;
     const rows=balances.filter(b=>b.driver_id===id);
     const orders=new Map(records.filter(o=>o.kind==='order').map(o=>[o.id,o]));
@@ -41,7 +43,10 @@ export function attachAccounts(area,tenant,notice,records=[]){
     const tours=records.filter(t=>t.kind==='tour'&&t.data.driver===id);
     const assigned=records.filter(o=>o.kind==='order'&&tours.some(t=>t.id===o.tour_id));
     host.innerHTML=`<p>${tours.filter(t=>t.status==='active').length} tournée(s) active(s) · ${assigned.filter(o=>o.status==='in_delivery').length} en livraison · ${assigned.filter(o=>o.status==='delivered').length} livrée(s)</p><h3>Stock du livreur</h3>${cards||'<p>Aucun stock confié.</p>'}
-     <details><summary>Mouvements de stock (100 derniers)</summary><label>Filtrer les mouvements<input type="search" data-stock-query placeholder="Produit ou type de mouvement"></label>${history.map(x=>'<p>'+e(new Date(x.created_at).toLocaleString('fr-FR'))+' · '+e(x.name)+' · '+(x.qty>0?'+':'')+e(x.qty)+' '+e(x.unit)+' · '+e(x.reason|| (x.order_id?'Livraison':x.qty>0?'Réassort':'Retour'))+'</p>').join('')}</details>
+     <details data-history ${keep?'open':''}><summary>Mouvements de stock · page ${page+1}</summary><label>Filtrer cette page<input type="search" data-stock-query placeholder="Produit ou type de mouvement"></label>
+     ${history.slice(0,20).map(x=>`<p>${e(new Date(x.created_at).toLocaleString('fr-FR'))} · ${e(x.name)} · ${x.qty>0?'+':''}${e(x.qty)} ${e(x.unit)} · ${e(x.undone?'Annulé · '+x.reason:x.reason||(x.order_id?'Livraison':x.qty>0?'Réassort':'Retour'))}
+     ${!x.order_id&&!x.reason&&!x.undone&&x.qty>0?'<button class="secondary" data-undo="'+e(x.movement)+'">Annuler le réassort</button>':''}</p>`).join('')}
+     <div class="actions">${page?'<button data-step="-1">Précédent</button>':''}${history.length>20?'<button data-step="1">Suivant</button>':''}</div><span role="alert"></span></details>
      <h3>Caisse et rémunération</h3>${accountSummary(data)}
      <details><summary>Paie automatique · ${data.schedule?'active':'désactivée'}</summary>
      <p>Le salaire est inscrit automatiquement au début de chaque période. Les impayés restent dus. Aucun virement automatique.</p>
@@ -56,6 +61,14 @@ export function attachAccounts(area,tenant,notice,records=[]){
      <label>Motif<input name="reason" maxlength="200" required></label><button>Enregistrer</button></form></details>
      <details><summary>Accès à la rémunération</summary><p>Seul le membre sélectionné pourra consulter sa rémunération depuis Stock. Les liens de tournée ne donnent aucun accès à la paie.</p>
      <form data-access><label>Membre de l’équipe<select name="user"><option value="">Accès désactivé</option>${team.members.filter(m=>m.role==='staff').map(m=>'<option value="'+e(m.id)+'" '+(m.id===data.user?'selected':'')+'>'+e(m.email||m.id)+'</option>').join('')}</select></label><button>Enregistrer l’accès</button></form></details>`;
+    host.querySelectorAll('[data-history] button').forEach(b=>b.onclick=async()=>{
+     if(b.dataset.step){page+=Number(b.dataset.step);await load(true);return}
+     const reason=prompt('Motif du retour au dépôt · '+b.parentElement.firstChild.textContent.trim())?.trim();
+     if(!reason)return;
+     b.disabled=true;
+     try{await moves('undo',{move:b.dataset.undo,reason});page=0;await load(true);notice('Réassort annulé.')}
+     catch(ex){host.querySelector('[data-history] [role=alert]').textContent=ex.message;b.disabled=false}
+    });
     const search=host.querySelector('[data-stock-query]');
     search.oninput=()=>{for(const row of search.closest('details').querySelectorAll('p'))row.hidden=!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase())};
     for(const form of host.querySelectorAll('form')){
@@ -75,7 +88,9 @@ export function attachAccounts(area,tenant,notice,records=[]){
        }else if(form.hasAttribute('data-money')){
         const value=cents(f.amount);
         if(!confirm(labels[f.kind]+' · '+euros(value)+' ?'))return;
-        await account(f.kind,{key,cents:value,date:f.date||null,reason:f.reason});
+        const input={key,cents:value,date:f.date||null,reason:f.reason};
+        if(f.kind==='cash_pay')await moves('cash_pay',input);
+        else await account(f.kind,input);
        }else if(form.hasAttribute('data-access')){
         if(!confirm('Modifier la consultation des rémunérations de ce livreur ?'))return;
         await account('access',{user:f.user||null});

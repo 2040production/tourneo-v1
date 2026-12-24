@@ -299,3 +299,13 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .cost-breakdown>div:is(:nth-child(3),:last-child){font-weight:700;color:var(--accent-light,inherit)}
 .cost-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-block:12px}
 .cost-entry button{min-height:44px}
+
+.trip-info,[data-rates],[data-history]{min-width:0;overflow-wrap:anywhere}
+.trip-info{margin-block:12px;padding:12px;border:1px solid #728cb957;border-radius:16px}
+.trip-info summary,[data-rates] summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}
+.trip-info :is(input,textarea,select,button,output),[data-rates] :is(input,select,button){min-width:0;max-width:100%;box-sizing:border-box;white-space:normal}
+.trip-info [role=alert]:not(:empty),[data-history] [role=alert]:not(:empty){display:block;color:#ffafbe;padding:10px}
+.trip-info form,.trip-info label,[data-rates] form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.trip-info form{margin-block:12px}
+
+.trip-info fieldset{margin:0;min-width:0;border:1px solid #728cb957;border-radius:12px;padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}

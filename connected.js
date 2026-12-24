@@ -1,8 +1,9 @@
-import {attachAccounts,selfPay} from './driver-accounts.js?v=a2607f7e5b309fd5';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=a2607f7e5b309fd5';
-import * as db from './supabase-client.js?v=a2607f7e5b309fd5';
-import {ownerArea,planLabel} from './owner-ui.js?v=a2607f7e5b309fd5';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=a2607f7e5b309fd5';
+import {tripPanel} from './trip.js?v=74059590d20ffb23';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=74059590d20ffb23';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=74059590d20ffb23';
+import * as db from './supabase-client.js?v=74059590d20ffb23';
+import {ownerArea,planLabel} from './owner-ui.js?v=74059590d20ffb23';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=74059590d20ffb23';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -137,7 +138,7 @@ export async function openConnected(host,notice){
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver'&&r.status==='active').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
    if(kind==='driver')attachAccounts(area,chosen,notice,records);
    if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
-   if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice);
+   if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice,tenant.plan_code==='premium');
    area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
     const order=entries.find(o=>o.id===button.dataset.order);
     const action=button.dataset.step;
@@ -176,17 +177,7 @@ export async function openConnected(host,notice){
      if(area.isConnected){notice('Enregistré.');await dashboard(tab,chosen,ownerState);}
     }catch(err){button.disabled=false;notice(err.message);}
    }
-   area.querySelectorAll('[data-close]').forEach(b=>b.onclick=async()=>{
-    b.disabled=true;
-    try{
-     const {summary:s}=await settlements(chosen,b.dataset.close);
-     if(!area.isConnected)return;
-     const tour=entries.find(t=>t.id===b.dataset.close);
-     if(!confirm('Clôturer définitivement '+tour.name+' ?\nEspèces à la livraison '+euros(s.cash)+' · Carte '+euros(s.card)+' · Prépayé '+euros(s.prepaid)+'\nCompléments reçus '+euros(s.later_cash+s.later_card)+'\nReste à percevoir '+euros(s.due)+'. Les soldes resteront accessibles dans les impayés.'))return;
-     await db.rpc('platform_close_tour',{p_tenant:chosen,p_tour:b.dataset.close});
-     if(area.isConnected){notice('Tournée clôturée.');await dashboard(tab,chosen,ownerState);}
-    }catch(err){notice(err.message);}finally{b.disabled=false;}
-   });
+
    area.querySelectorAll('[data-finish]').forEach(form=>{
     const order=entries.find(o=>o.id===form.dataset.finish);
     const {method,paid}=form.elements;
@@ -302,7 +293,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=a2607f7e5b309fd5');
+   const {mountEditor}=await import('./visual-editor.js?v=74059590d20ffb23');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -465,6 +456,21 @@ function conversation(box,token,order,notice,tenant){
      });
      log.scrollTop=follow?log.scrollHeight:top;
     }
+    const lastBubble=log.lastElementChild,rect=lastBubble?.getBoundingClientRect();
+    if(marker&&rect&&rect.bottom<=innerHeight&&rect.bottom>0&&rect.bottom<=log.getBoundingClientRect().bottom+1&&!document.hidden){
+     void db.rpc('platform_seen',{p_token:token,p_order:o.id,p_id:marker}).then(readers=>{
+      if(!lastBubble.isConnected)return;
+      const bubbles=log.querySelectorAll('.chat-bubble');
+      o.messages.forEach((m,j)=>{
+       if(m.author!==data.role||!bubbles[j])return;
+       const names=Object.keys(readers).filter(k=>readers[k]>=m.id);
+       if(names.length){
+        const tag=bubbles[j].querySelector('small')||document.createElement('small');
+        tag.textContent=' · Lu par '+names.join(', ');bubbles[j].append(tag);
+       }
+      });
+     }).catch(()=>{});
+    }
     form.onsubmit=async ev=>{
      ev.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim();
      const picker=form.querySelector('[data-photo]'),file=picker.files[0],error=form.querySelector('[role=alert]');
@@ -480,7 +486,10 @@ function conversation(box,token,order,notice,tenant){
      finally{picker.disabled=false;busy=false;input.disabled=false;send.disabled=false;send.textContent="Envoyer";}
     };
    });
-   if(driver)driverBoard(box,data.orders,data.dispatch,refresh);
+   if(driver){
+    driverBoard(box,data.orders,data.dispatch,refresh);
+    if(data.dispatch&&!box.querySelector('.trip-info'))tripPanel(box.querySelector('.driver-board'),null,null,token,null,refresh,false);
+   }
   }catch(err){
    if(n!==seq)return;
    const sync=box.querySelector('[data-sync]');
@@ -897,7 +906,7 @@ async function teamPanel(area,tenant,notice){
  await load();
 }
 
-function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
+function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,premium){
  const orders=kind==='order',panel=area.querySelector('section');
  panel.classList.add('dispatch-board');
  trackDispatch(panel,records,tenant,()=>go(orders?'orders':'tours',state));
@@ -972,6 +981,10 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
    card.insertAdjacentHTML('beforeend','<button class="secondary" data-balance>Bilan et règlements</button><button class="secondary" data-due>Voir les impayés</button>');
    for(const selector of ['[data-balance]','[data-due]'])card.querySelector(selector).onclick=()=>go('ledger',{tour:r.id,name:r.name,due:selector==='[data-due]'});
    card.querySelector('[data-view]').onclick=()=>go('orders',{route:r.id});
+   const stops=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status==='assigned'&&!o.held_at).sort((a,b)=>(a.route_position||Infinity)-(b.route_position||Infinity));
+   const close=card.querySelector('[data-close]');
+   const trip=tripPanel(card,tenant,r,null,premium?stops:null,()=>go('tours',state),!!close);
+   if(close)close.onclick=()=>{trip.open=true;trip.scrollIntoView({block:'center'})};
   }else if(bulk&&['active','assigned'].includes(r.status)){
    card.insertAdjacentHTML('afterbegin','<label class="check" hidden><input type="checkbox" data-pick> Sélectionner '+e(r.name)+'</label>');
    const input=card.querySelector('[data-pick]');picks.push({r,input,card});input.onchange=sync;
@@ -1402,7 +1415,9 @@ async function debtorPanel(area,tenant,notice){
     };
     filter.oninput();bind();reviewQueue(box,tenant,id,render,notice);return;
    }
-   const [d,products]=await Promise.all([call('read',{id,page}),db.listProducts(tenant)]);
+   const ratesCall=(p_action,p_data={})=>db.rpc('platform_tools',{p_tenant:tenant,p_id:id,p_action,p_data});
+   const [d,products,rates]=await Promise.all([call('read',{id,page}),db.listProducts(tenant),ratesCall('rates')]);
+   for(const p of products){p.base=p.price_cents;p.price_cents=rates[p.id]??p.base}
    if(current!==sequence)return;
    const form=(key,title,fields,submit)=>`<details><summary>${title}</summary><form data-action="${key}" data-rev="${d.revision}">${fields}<button>${submit}</button></form></details>`;
    const choices=products.filter(p=>p.quantity>0&&p.price_cents>0).map(p=>`<option value="${e(p.id)}" data-price="${p.price_cents}">${e(p.name)} · ${euros(p.price_cents)} / ${e(p.unit)} · stock ${p.quantity}</option>`).join('');
@@ -1425,6 +1440,16 @@ async function debtorPanel(area,tenant,notice){
    const supply=box.querySelector('[data-action=supply]');
    if(supply)supply.oninput=()=>supply.querySelector('output').textContent='À ajouter · '+euros(Math.round(Number(supply.elements.qty.value)*Number(supply.elements.product.selectedOptions[0].dataset.price)));
    bind();
+   if(products.length){
+    box.querySelector('.debt-total').insertAdjacentHTML('afterend',`<details data-rates><summary>Tarifs de fourniture</summary><form><label>Produit<select name="product">${products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+(rates[p.id]?' · personnalisé':'')+'</option>').join('')}</select></label><small></small><label>Tarif par unité (€)<input type="number" min=".01" max="9999999.99" step=".01" inputmode="decimal" name="price" placeholder="Tarif catalogue"></label><button>Enregistrer le tarif</button><span role="alert"></span></form></details>`);
+    const f=box.querySelector('[data-rates] form'),sel=f.elements.product;
+    sel.onchange=()=>{f.querySelector('small').textContent='Catalogue · '+euros(products.find(p=>p.id===sel.value).base)+' · Videz le champ pour rétablir ce prix.';f.elements.price.value=rates[sel.value]?rates[sel.value]/100:''};
+    sel.onchange();
+    f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;
+     try{await ratesCall('rate',{product:sel.value,revision:d.revision,cents:f.elements.price.value?cents(f.elements.price.value):null});await render(id);notice('Tarif enregistré.')}
+     catch(ex){f.querySelector('[role=alert]').textContent=ex.message;b.disabled=false}
+    };
+   }
   }catch(err){if(current===sequence){box.innerHTML='<button>Retour aux collaborateurs</button>';box.firstChild.onclick=()=>render();error(err)}}
  }
  await render();
