@@ -1,8 +1,8 @@
-import {attachAccounts,selfPay} from './driver-accounts.js?v=31731b940ce6c208';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=31731b940ce6c208';
-import * as db from './supabase-client.js?v=31731b940ce6c208';
-import {ownerArea,planLabel} from './owner-ui.js?v=31731b940ce6c208';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=31731b940ce6c208';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=a2607f7e5b309fd5';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=a2607f7e5b309fd5';
+import * as db from './supabase-client.js?v=a2607f7e5b309fd5';
+import {ownerArea,planLabel} from './owner-ui.js?v=a2607f7e5b309fd5';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=a2607f7e5b309fd5';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -302,7 +302,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=31731b940ce6c208');
+   const {mountEditor}=await import('./visual-editor.js?v=a2607f7e5b309fd5');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -633,7 +633,7 @@ function settlements(tenant,tour,due=false,page=0){
  return db.rpc('platform_settlements',{p_tenant:tenant,p_tour:tour||null,p_due:due,p_page:page});
 }
 async function ledger(area,tenant,notice,state={}){
- const labels={hold:'Mise en pause',resume:'Reprise',reverse_extra:'Annulation de complément',active:'En attente',assigned:'Affectée',delivered:'Livrée',in_delivery:'En livraison',cancelled:'Annulée',approve:'Accord client',start:'Départ',return:'Retour en attente',cancel:'Annulation',driver_start:'Départ du livreur',driver_handoff:'Remise signalée',collection:'Règlement complémentaire',cash:'Espèces',card:'Carte',credit:'Crédit',prepaid:'Prépayé'};
+ const labels={fix_initial:'Correction du règlement initial',hold:'Mise en pause',resume:'Reprise',reverse_extra:'Annulation de complément',active:'En attente',assigned:'Affectée',delivered:'Livrée',in_delivery:'En livraison',cancelled:'Annulée',approve:'Accord client',start:'Départ',return:'Retour en attente',cancel:'Annulation',driver_start:'Départ du livreur',driver_handoff:'Remise signalée',collection:'Règlement complémentaire',cash:'Espèces',card:'Carte',credit:'Crédit',prepaid:'Prépayé'};
  const date=s=>new Date(s).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
  area.innerHTML='<section class="panel settlements"><h2>Historique des commandes</h2><div id="scope"></div><div id="settlement-summary"></div><label>Afficher<select id="filter"><option value="all">Toutes les commandes</option><option value="due">Impayés et paiements partiels</option></select></label><div id="entries"></div></section>';
  const filter=area.querySelector('#filter'),list=area.querySelector('#entries'),scope=area.querySelector('#scope'),summary=area.querySelector('#settlement-summary');
@@ -650,9 +650,12 @@ async function ledger(area,tenant,notice,state={}){
   list.textContent='Chargement…';
   try{
    summary.replaceChildren();
-   const {rows,summary:totals}=await settlements(tenant,tour,filter.value==='due',page);
+   const {rows,summary:totals,closing,closed}=await settlements(tenant,tour,filter.value==='due',page);
    if(n!==seq||!area.isConnected)return;
-   summary.innerHTML=settlementSummary(totals);
+   summary.innerHTML=settlementSummary(totals)+(closing?`<details data-closing><summary>Bilan à la clôture</summary>
+     ${settlementSummary(closing)}<h3>Évolution depuis la clôture</h3>
+     <p>Encaissements ${euros(totals.paid-closing.paid)} · Reste à percevoir ${euros(totals.due-closing.due)}</p>
+     <p>Espèces à la livraison ${euros(totals.cash-closing.cash)} · Carte ${euros(totals.card-closing.card)} · Prépayé ${euros(totals.prepaid-closing.prepaid)}</p></details>`:closed?'<p>Clôture antérieure au suivi des écarts. Seuls les soldes actuels sont disponibles.</p>':'');
    if(!rows.length&&page){page--;return render();}
    list.innerHTML=(rows.slice(0,20).map(o=>{
     const delivered=o.status==='delivered',due=o.total_cents-o.paid_cents;
@@ -664,10 +667,38 @@ async function ledger(area,tenant,notice,state={}){
      ${(o.events||[]).map(([a,d])=>'<p>'+date(d)+' · '+e(labels[a]||a)+'</p>').join('')||'Aucune étape enregistrée'}
      ${delivered?'<p>À la livraison · '+e(labels[o.payment_method])+' · '+euros(initial)+'</p>':''}
      ${receipts.map(([amount,m,d,id])=>'<p>'+date(d)+' · '+e(labels[m])+' · '+euros(amount)+'</p>'+(amount>0&&id&&!receipts.some(v=>v[4]===id)?`<details><summary>Corriger ce complément</summary><form data-reverse="${e(id)}" data-order="${e(o.id)}"><label>Motif interne<input required minlength="2" maxlength="250" name="reason"></label><button>Annuler le complément de ${euros(amount)}</button><small>Aucun remboursement bancaire.</small><span role="alert"></span></form></details>`:'')).join('')}</details>
+     ${delivered&&o.payment_method?`<details data-adjust><summary>Corriger le règlement initial</summary>
+     <form data-initial="${e(o.id)}"><p>À la livraison · ${e(labels[o.payment_method])} · ${euros(initial)}<br>Compléments conservés · ${euros(o.paid_cents-initial)}</p>
+     <label>Montant initial corrigé (€)<input name="amount" inputmode="decimal" type="number" step=".01" required min="0" max="${(initial+due)/100}" value="${(initial/100).toFixed(2)}"></label>
+     <label>Mode de règlement<select name="method">${['cash','card','prepaid','credit'].map(m=>'<option value="'+m+'" '+(m===o.payment_method?'selected':'')+'>'+labels[m]+'</option>').join('')}</select></label>
+     <label>Motif interne<input name="reason" minlength="2" maxlength="180" required></label>
+     <output aria-live="polite"></output><small>Le compte débiteur associé sera ajusté. Aucun transfert bancaire ni mouvement de stock.</small>
+     <button>Confirmer la correction</button><span role="alert"></span></form></details>`:''}
+     ${o.adjustments?.length?`<details data-audit><summary>Régularisations (${o.adjustments.length})</summary>${o.adjustments.map(({at,action,info:i})=>'<p>'+date(at)+' · '+(action==='fix_initial'?e(labels[i.old_method])+' '+euros(i.before)+' → '+e(labels[i.method])+' '+euros(i.after)+' · Caisse '+euros(i.cash_delta):'Complément annulé · '+euros(i.amount))+'<br>'+e(i.reason)+'</p>').join('')}</details>`:''}
      ${delivered&&due>0?`<form data-collect="${e(o.id)}"><label>Règlement reçu (€)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required max="${due/100}" value="${(due/100).toFixed(2)}"></label><label>Mode<select name="method" required><option value="">Choisir</option><option value="cash">Espèces</option><option value="card">Carte</option></select></label><button>Enregistrer le règlement</button></form>`:''}</article>`;
    }).join('')||'<p>Aucune commande pour ce filtre.</p>')+
    '<div class="actions">'+(page?'<button data-page="-1">Précédent</button>':'')+(rows.length>20?'<button data-page="1">Suivant</button>':'')+'</div>';
    list.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page+=Number(b.dataset.page);void render();});
+   list.querySelectorAll('[data-initial]').forEach(f=>{
+    const o=rows.find(x=>x.id===f.dataset.initial),b=f.querySelector('button'),out=f.querySelector('output');
+    const later=(o.receipts||[]).reduce((n,r)=>n+r[0],0),before=o.paid_cents-later;
+    function preview(){
+     const amount=Math.round(f.elements.amount.valueAsNumber*100),method=f.elements.method.value;
+     const cash=(method==='cash'?amount:0)-(o.payment_method==='cash'?before:0),due=o.total_cents-later-amount;
+     const valid=Number.isSafeInteger(amount)&&amount>=0&&due>=0&&(method==='credit'?amount===0:method==='prepaid'?amount===o.total_cents:amount>0||!o.total_cents);
+     out.textContent=valid?'Variation de caisse · '+euros(cash)+' · Nouveau reste à percevoir · '+euros(due):'Vérifiez le montant et le mode de règlement.';
+     b.disabled=!valid||(amount===before&&method===o.payment_method)||f.dataset.busy==='1';
+     return {amount,method};
+    }
+    f.oninput=preview;preview();
+    f.onsubmit=async ev=>{
+     ev.preventDefault();const {amount,method}=preview();
+     if(b.disabled||!confirm(o.name+' · '+labels[method]+' '+euros(amount)+'\n'+out.textContent+'\nConfirmer cette correction ?'))return;
+     f.dataset.busy='1';b.disabled=true;
+     try{await db.rpc('platform_fix_initial',{p_tenant:tenant,p_order:o.id,p_revision:o.payment_revision,p_amount:amount,p_method:method,p_reason:f.elements.reason.value});await render();notice('Règlement corrigé.')}
+     catch(err){f.dataset.busy='';preview();f.querySelector('[role=alert]').textContent=explain(err)}
+    };
+   });
    list.querySelectorAll('[data-reverse]').forEach(f=>f.onsubmit=async ev=>{
     ev.preventDefault();const o=rows.find(x=>x.id===f.dataset.order),b=f.querySelector('button');
     if(b.disabled||!confirm(b.textContent+' pour '+o.name+' ?'))return;
