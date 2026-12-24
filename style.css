@@ -273,3 +273,13 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 #connected-area .debt-panel article.debt-ticket{padding:16px;display:block}
 .debt-panel .debt-ticket .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 0}
 .debt-panel .debt-ticket .actions button{margin:0;padding:10px 6px}
+
+.core-account{min-width:0;max-width:100%;overflow-wrap:anywhere;margin-block:12px}
+.core-account summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:600}
+.core-account :is(input,textarea,select,button,form,section,details){min-width:0;max-width:100%;box-sizing:border-box}
+.core-account :is(summary,button):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.core-account [role=alert]:not(:empty){border-inline-start:3px solid currentColor;padding-inline:12px}
+@media(max-width:600px){
+ .core-account :is(input,select,textarea,button){width:100%;min-height:46px;font-size:16px}
+ .core-account .metrics{grid-template-columns:1fr}
+}

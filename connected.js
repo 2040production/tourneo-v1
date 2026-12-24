@@ -1,6 +1,13 @@
-import * as db from './supabase-client.js';
-import {ownerArea,planLabel} from './owner-ui.js';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=eb4be782cd84e1b4';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=eb4be782cd84e1b4';
+import * as db from './supabase-client.js?v=eb4be782cd84e1b4';
+import {ownerArea,planLabel} from './owner-ui.js?v=eb4be782cd84e1b4';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=eb4be782cd84e1b4';
+const requests=new WeakMap();
+function submitOnce(control,p_tenant,p_action,p_data){
+ if(!requests.has(control))requests.set(control,crypto.randomUUID());
+ return db.rpc('platform_submit',{p_key:requests.get(control),p_tenant,p_action,p_data});
+}
 export function openInvite(host,notice){
  host.innerHTML='<div class="eyebrow">INVITATION</div><h1>Activer votre accès</h1><section class="panel"><form><label>Nouveau mot de passe<input type="password" minlength="8" required></label><button>Activer</button></form></section>';
  host.querySelector('form').onsubmit=async ev=>{ev.preventDefault();try{await db.setPassword(host.querySelector('input').value);db.logout();notice('Accès activé. Connectez-vous.');await openConnected(host,notice);}catch(err){notice(err.message);}};
@@ -85,11 +92,12 @@ export async function openConnected(host,notice){
   if(tab==='team')return teamPanel(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
-   const [records,catalog,balances]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[]]);
+   const [records,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
    for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
+   for(const p of catalog)p.quantity=Math.max(0,stock(p.quantity,reserved.filter(x=>x.product_id===p.id).map(x=>x.qty)).available);
    const methods={cash:'Espèces',card:'Carte',prepaid:'Déjà payé',credit:'À crédit'};
    const payment=r=>!r.lines?'':`<form data-finish="${e(r.id)}">
-    <label>Stock à déduire<select name="source"><option value="">Dépôt central</option><option value="${e(records.find(t=>t.id===r.tour_id)?.data.driver||'')}">Livreur de la tournée</option></select></label>
+    <label>Stock à déduire<select name="source"><option value="">Dépôt central</option><option value="${e(records.find(t=>t.id===r.tour_id)?.data.driver||'')}" ${reserved.some(x=>x.order_id===r.id&&x.driver_id)?"selected":""}>Livreur de la tournée</option></select></label>
     <label>Mode de règlement<select name="method" required><option value="">Choisir</option>${Object.entries(methods).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')}</select></label>
     <label>Montant réglé (€)<input type="number" inputmode="decimal" name="paid" required min="0" step="0.01" max="${r.total_cents/100}" value="${(r.total_cents/100).toFixed(2)}"></label>
     <small>Enregistre le règlement et retire les articles du stock. Aucun débit bancaire.</small>
@@ -103,14 +111,15 @@ export async function openConnected(host,notice){
    const rows=entries.map(r=>{
     const title='<strong>'+e(r.name)+'</strong>'+(kind==='driver'?'':access(r));
     if(kind==='tour'){
-     const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled');
+     const position=o=>Number(o.route_position)||Infinity;
+     const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled').sort((a,b)=>position(a)-position(b));
      const done=list.filter(o=>o.status==='delivered');
      const paid=done.reduce((sum,o)=>sum+Number(o.paid_cents),0);
      const due=done.reduce((sum,o)=>sum+o.total_cents-o.paid_cents,0);
      const close=r.status==='closed'?'Clôturée':done.length===list.length?'<button data-close="'+e(r.id)+'">Clôturer la tournée</button>':'';
      return '<article>'+title+' · '+e(driver(r))+'<ul>'+list.map(o=>'<li>'+e(o.name)+' — '+e(o.data.address)+' · '+(o.status==='delivered'?'Livrée':o.status==='in_delivery'?'En livraison':'En attente')+'</li>').join('')+'</ul><p>'+done.length+' / '+list.length+' livrées · Réglé '+euros(paid)+' · Reste sur livraisons effectuées '+euros(due)+'</p>'+close+'</article>';
     }
-    if(kind==='driver')return '<div class="record">'+title+'</div>';
+    if(kind==='driver')return '<details class="core-account" data-driver-account="'+e(r.id)+'"><summary>'+title+' · Stock, caisse et paie</summary><section></section></details>';
     const info=(r.data.source==='web'?'<span class="badge">Boutique en ligne</span> ':'')+title+(r.handoff_at&&r.status==='in_delivery'?'<p class="badge">Remise signalée par le livreur</p>':'')+'<p>'+e(r.data.address)+'</p>'+(r.lines?'<ul>'+r.lines.map(l=>'<li>'+e(l.name)+' · '+e(l.qty)+' '+e(l.unit)+' · '+euros(l.amount)+'</li>').join('')+'</ul><b>Total '+euros(r.total_cents)+'</b>':'');
     if(r.status==='delivered')return '<article>'+info+'<p>Livrée · '+methods[r.payment_method]+' · Réglé '+euros(r.paid_cents)+' · Reste '+euros(r.total_cents-r.paid_cents)+'</p></article>';
     if(r.status==='cancelled')return '<article>'+info+'<p>Annulée · '+e(r.cancel_reason)+'</p></article>';
@@ -124,6 +133,8 @@ export async function openConnected(host,notice){
    area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver'&&r.status==='active').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+   if(kind==='driver')attachAccounts(area,chosen,notice);
+   if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
    if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice);
    area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
     const order=entries.find(o=>o.id===button.dataset.order);
@@ -158,7 +169,8 @@ export async function openConnected(host,notice){
     if(button.disabled)return;
     button.disabled=true;
     try{
-     await db.rpc(fn,{p_tenant:chosen,...args});
+     if(fn==='platform_order_create')await submitOnce(button,chosen,'order',args);
+     else await db.rpc(fn,{p_tenant:chosen,...args});
      if(area.isConnected){notice('Enregistré.');await dashboard(tab,chosen,ownerState);}
     }catch(err){button.disabled=false;notice(err.message);}
    }
@@ -211,7 +223,7 @@ export async function openConnected(host,notice){
   }
   if(tab==='overview'){
    area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
-   <section class="panel"><h2>Ajouter une charge</h2><form id="expense"><label>Libellé<input name="label" required maxlength="100"></label><label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label><button>Enregistrer la charge</button></form></section>`;
+   <section class="panel"><h2>Ajouter une charge</h2><p>Les salaires et primes saisis dans Livreurs sont déjà comptés dans le résultat après rémunération. Ne les saisissez pas une seconde fois.</p><form id="expense"><label>Libellé<input name="label" required maxlength="100"></label><label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label><button>Enregistrer la charge</button></form></section>`;
    const period=area.querySelector('#period'),form=area.querySelector('#expense'),box=area.querySelector('#report');
    let seq=0,key=crypto.randomUUID();
    async function load(){
@@ -223,7 +235,7 @@ export async function openConnected(host,notice){
     try{
      const r=await db.rpc('platform_report',{p_tenant:chosen,p_period:period.value});
      if(n!==seq)return;
-     const metrics=[['Chiffre d’affaires',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Résultat après charges saisies',r.net],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
+     const metrics=[['Chiffre d’affaires',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Résultat après charges saisies',r.net],['Rémunération au prorata',r.wages],['Après rémunération',r.after_payroll],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
      box.innerHTML='<p>'+Number(r.deliveries)+' livraisons terminées</p><div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'—':euros(value))+'</strong></article>').join('')+'</div>'+
       (r.missing?'<p>Calcul incomplet pour '+Number(r.missing)+' lignes sans coût à la vente.</p>':'')+
       (r.recent?.length?'<h3>Dernières charges</h3>'+r.recent.map(x=>'<p>'+new Date(x.created_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' · '+e(x.label)+' · '+euros(x.amount)+'</p>').join(''):'');
@@ -245,7 +257,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js');
+   const {mountEditor}=await import('./visual-editor.js?v=eb4be782cd84e1b4');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -271,11 +283,19 @@ export async function openConnected(host,notice){
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
   if(tab==='stock'&&staff){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
-   return;
+   await selfPay(area,chosen,notice);return;
   }
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
-  area.querySelector('#sellP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_record_sale',{p_tenant:chosen,p_product:f.get('product'),p_qty:Number(f.get('qty'))});await dashboard(tab,chosen);notice('Vente enregistrée.');}catch(err){notice(err.message);}});
+  area.querySelector('#sellP')?.addEventListener('submit',async ev=>{
+   ev.preventDefault();const form=ev.target,f=new FormData(form),btn=form.querySelector('button');
+   if(btn.disabled)return;
+   btn.disabled=true;
+   try{
+    await submitOnce(form,chosen,'sale',{p_product:f.get('product'),p_qty:Number(f.get('qty'))});
+    if(area.isConnected){await dashboard(tab,chosen);notice('Vente enregistrée.')}
+   }catch(err){notice(explain(err));btn.disabled=false}
+  });
   area.querySelector('#importP')?.addEventListener('submit',async ev=>{ev.preventDefault();try{const rows=JSON.parse(new FormData(ev.target).get('rows'));await db.rpc('platform_import_products',{p_tenant:chosen,p_rows:rows});await dashboard(tab,chosen);notice('Import terminé.');}catch(err){notice(err.message);}});
  }
  // The login form invokes dashboard after authentication.
@@ -416,10 +436,10 @@ export function stockFigures(p,balances){
  const total=(central+drivers)/1000;
  const revenue=Math.round(total*p.price_cents);
  const cost=p.cost_cents==null&&total>0?null:Math.round(total*Number(p.cost_cents));
- return {total,drivers:drivers/1000,revenue,cost,margin:cost==null?null:revenue-cost};
+ return {total,drivers:drivers/1000,revenue,cost,margin:margin(revenue,cost)};
 }
 async function stockPanel(area,tenant,products,reload,notice){
- const [drivers,stocks]=await Promise.all([db.listOperations(tenant),db.driverStock(tenant)]);
+ const [drivers,stocks,reservations]=await Promise.all([db.listOperations(tenant),db.driverStock(tenant),db.rpc('platform_reservations',{p_tenant:tenant})]);
  if(!area.isConnected)return;
  const people=drivers.filter(d=>d.kind==='driver'&&d.status==='active');
  const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:3});
@@ -441,11 +461,12 @@ async function stockPanel(area,tenant,products,reload,notice){
  const summary=panel.querySelector('#inventory-summary'),list=panel.querySelector('#inventory-list');
  const card=({p,total,drivers:held,margin})=>{
   const balances=groups.get(p.id)||[];
+  const heldStock=stock(total,reservations.filter(x=>x.product_id===p.id).map(x=>x.qty));
   const unit=p.cost_cents==null?null:p.price_cents-p.cost_cents;
   const rate=unit!=null&&p.price_cents>0?' · '+fmt(Math.round(unit/p.price_cents*1000)/10)+' % du prix':'';
   const options=people.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+fmt(balances.find(s=>s.driver_id===d.id)?.quantity||0)+' '+e(p.unit)+'</option>').join('');
   return `<details data-stock="${e(p.id)}"><summary><strong>${e(p.name)}</strong> · ${total?fmt(total)+' '+e(p.unit):'Rupture'}
-  <small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
+  <small>Réservé ${fmt(heldStock.reserved)} · Disponible ${fmt(heldStock.available)}</small><small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
   <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
   <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
@@ -497,7 +518,7 @@ async function stockPanel(area,tenant,products,reload,notice){
     }else if(form.dataset.action==='adjust'){
      if(f.get('mode')==='count'&&!confirm('Remplacer le stock du dépôt de '+p.name+' de '+fmt(p.quantity)+' par '+fmt(qty)+' '+p.unit+' ?'))return;
      await action(f.get('mode'),{p_qty:qty,p_expected:p.quantity,p_reason:f.get('reason')});
-    }else await db.rpc('platform_stock_move',{...base,p_qty:qty*Number(f.get('direction')),p_driver:f.get('driver'),p_expected:p.quantity});
+    }else await submitOnce(form,tenant,'move',{p_product:p.id,p_qty:qty*Number(f.get('direction')),p_driver:f.get('driver'),p_expected:p.quantity});
     if(area.isConnected){notice('Enregistré.');await reload();}
    }catch(err){notice(err.message);}finally{b.disabled=false;}
   });
@@ -746,9 +767,9 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const allTours=records.filter(r=>r.kind==='tour'),byId=new Map(allTours.map(t=>[t.id,t]));
  const live=allTours.filter(t=>t.status==='active');
  const load=new Map();
- for(const o of records)if(o.kind==='order'&&o.tour_id&&!['cancelled','delivered'].includes(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
+ for(const o of records)if(o.kind==='order'&&o.tour_id&&!completed(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
  const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(load.get(t.id)||0)+' en cours</option>').join('');
- const statuses=orders?{open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées'}:{active:'Actives',closed:'Clôturées'};
+ const statuses=orders?{open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
  const cards=[...panel.querySelectorAll(':scope > article')];
  panel.querySelector('h2').insertAdjacentHTML('afterend',`
  <button class="secondary" data-create>Ajouter une ${orders?'commande':'tournée'}</button>
@@ -767,6 +788,22 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const picks=[];
  const texts=entries.map((r,i)=>{
   const t=orders?byId.get(r.tour_id):r,card=cards[i];
+  if((orders&&r.status==='cancelled'&&r.paid_cents==null)||(r.status==='active'&&!r.approved_at&&!r.tour_id&&(!orders||!r.data.source))){
+   const act=r.status==='cancelled'?(r.archived_at?'restore':'archive'):'edit';
+   const btn=document.createElement('button');btn.className='secondary';btn.type='button';
+   btn.textContent={edit:'Modifier',archive:'Archiver',restore:'Restaurer'}[act];
+   card.append(btn);
+   btn.onclick=async()=>{
+    const data={previous:r.name,oldAddress:r.data.address};
+    if(act==='edit'){
+     data.name=prompt('Nom ou référence',r.name)?.trim();if(!data.name)return;
+     if(orders){data.address=prompt('Adresse',r.data.address)?.trim();if(!data.address)return}
+    }else if(!confirm(btn.textContent+' '+r.name+' ?'))return;
+    btn.disabled=true;
+    try{await db.rpc('platform_manage_record',{p_tenant:tenant,p_id:r.id,p_action:act,p_data:data});if(area.isConnected)await go(orders?'orders':'tours',state)}
+    catch(err){notice(explain(err));btn.disabled=false}
+   };
+  }
   if(orders&&t)card.insertAdjacentHTML('afterbegin','<p class="badge">'+e(t.name)+' · '+e(driver(t))+'</p>');
   if(!orders){
    card.insertAdjacentHTML('beforeend','<button class="secondary" data-view>Voir les commandes</button>');
@@ -810,7 +847,7 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
   Object.assign(state,{query:search.value,status:s,route:route?.value||''});
   let count=0;
   entries.forEach((r,i)=>{
-   const match=!s||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
+   const match=r.archived_at?s==='archived':!s||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
    cards[i].hidden=!(match&&texts[i].includes(q)&&(!route?.value||r.tour_id===route.value));
    if(!cards[i].hidden)count++;
   });
@@ -1383,4 +1420,33 @@ async function debtDriver(card,o,token,allowed,refresh,notice){
    }catch(err){notice(err.message)}finally{part.busy=false}
   }
  }catch(err){if(!part.dataset.error)notice(err.message);part.dataset.error='1'}finally{part.busy=false}
+}
+
+function routeImport(area,records,tenant,notice,reload){
+ const tours=records.filter(t=>t.kind==='tour'&&t.status==='active');
+ const free=records.filter(o=>o.kind==='order'&&o.status==='active'&&!o.tour_id&&o.lines);
+ if(!tours.length||!free.length)return;
+ const box=document.createElement('details');box.className='panel core-account';
+ box.innerHTML='<summary>Importer une tournée · Premium</summary><p>Une référence de commande disponible par ligne, dans l’ordre des arrêts. Utilisez un nom unique ou l’identifiant.</p>'+
+ '<form><label>Tournée<select name="tour">'+tours.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+'</option>').join('')+'</select></label>'+
+ '<label>Commandes<textarea required rows="4" name="refs"></textarea></label><button>Importer les arrêts</button><p role="alert"></p></form>'+
+ '<details><summary>Références disponibles</summary>'+free.map(o=>'<p>'+e(o.name)+' · '+e(o.data.address)+'<br>'+e(o.id)+'</p>').join('')+'</details>';
+ area.querySelector('section').after(box);
+ const form=box.querySelector('form'),btn=form.querySelector('button'),key=crypto.randomUUID();
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(btn.disabled)return;
+  try{
+   const f=new FormData(form);
+   const p_stops=f.get('refs').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((ref,i)=>{
+    const matches=free.filter(o=>o.id===ref||o.name===ref);
+    if(matches.length!==1)throw Error('Référence absente ou ambiguë à la ligne '+(i+1));
+    return {id:matches[0].id};
+   });
+   if(!p_stops.length||p_stops.length>100||new Set(p_stops.map(s=>s.id)).size!==p_stops.length)throw Error('Indiquez de 1 à 100 commandes distinctes.');
+   if(!confirm('Affecter '+p_stops.length+' commande(s) à '+form.elements.tour.selectedOptions[0].textContent+' ?'))return;
+   btn.disabled=true;
+   await db.rpc('platform_import_route',{p_tenant:tenant,p_tour:f.get('tour'),p_key:key,p_stops});
+   if(area.isConnected){notice('Tournée importée.');await reload()}
+  }catch(err){form.querySelector('[role=alert]').textContent=explain(err);btn.disabled=false}
+ };
 }
