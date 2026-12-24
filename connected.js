@@ -1,8 +1,8 @@
-import {attachAccounts,selfPay} from './driver-accounts.js?v=eb4be782cd84e1b4';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=eb4be782cd84e1b4';
-import * as db from './supabase-client.js?v=eb4be782cd84e1b4';
-import {ownerArea,planLabel} from './owner-ui.js?v=eb4be782cd84e1b4';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=eb4be782cd84e1b4';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=9e37b86c63d9a81e';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=9e37b86c63d9a81e';
+import * as db from './supabase-client.js?v=9e37b86c63d9a81e';
+import {ownerArea,planLabel} from './owner-ui.js?v=9e37b86c63d9a81e';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9e37b86c63d9a81e';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -58,7 +58,7 @@ export async function openConnected(host,notice){
    return;
   }
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
-  const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['ledger','Historique et impayés','wallet'],['debtors','Collaborateurs','users'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
+  const items=staff?[['stock','Stock','box'],['sales','Ventes','wallet']]:operator?[['overview','Vue générale','chart'],['companies','Entreprises clientes','users'],['billing','Mensualités','wallet']]:[['overview','Vue générale','chart'],['orders','Commandes','box'],['inbox','Discussions','message'],['ledger','Historique et impayés','wallet'],['debtors','Collaborateurs','users'],['tours','Tournées','chart'],['drivers','Livreurs','users'],['stock','Stock','box'],['sales','Ventes','wallet'],['design','Ma boutique','palette'],['team','Équipe','users']];
   if(!items.some(x=>x[0]===tab))tab=items[0][0];
   clearInterval(openConnected.timer);
   if(!operator&&chosen){
@@ -90,6 +90,7 @@ export async function openConnected(host,notice){
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
   if(tab==='debtors'&&!staff)return debtorPanel(area,chosen,notice);
   if(tab==='team')return teamPanel(area,chosen,notice);
+  if(tab==='inbox')return inbox(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
    const [records,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
@@ -133,7 +134,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver'&&r.status==='active').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
-   if(kind==='driver')attachAccounts(area,chosen,notice);
+   if(kind==='driver')attachAccounts(area,chosen,notice,records);
    if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
    if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice);
    area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
@@ -233,10 +234,15 @@ export async function openConnected(host,notice){
      if(n===seq&&area.isConnected)profitability(detail,rows);
     }).catch(err=>{if(n===seq)detail.textContent=err.message;});
     try{
-     const r=await db.rpc('platform_report',{p_tenant:chosen,p_period:period.value});
+     const r=await (period.value==='day'?db.rpc('platform_projection',{p_tenant:chosen}):db.rpc('platform_report',{p_tenant:chosen,p_period:period.value}));
      if(n!==seq)return;
-     const metrics=[['Chiffre d’affaires',r.sales],['Marge brute',r.margin],['Charges',r.expenses],['Résultat après charges saisies',r.net],['Rémunération au prorata',r.wages],['Après rémunération',r.after_payroll],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
-     box.innerHTML='<p>'+Number(r.deliveries)+' livraisons terminées</p><div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'—':euros(value))+'</strong></article>').join('')+'</div>'+
+     const money=v=>v==null?'À compléter':euros(v);
+     const daily=period.value==='day';
+     const metrics=[['Résultat réalisé',r.after_payroll],...(daily?[['Si toutes les tournées actives aboutissent',r.forecast]]:[]),['Marge à réaliser pour couvrir les frais',r.after_payroll==null?null:Math.max(0,-r.after_payroll)],['Chiffre d’affaires',r.sales],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
+     box.innerHTML='<div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+money(value)+'</strong></article>').join('')+'</div>'+
+      '<p>Marge brute '+money(r.margin)+' · Charges '+money(-r.expenses)+' · Rémunération au prorata, primes et régularisations '+money(-r.wages)+'</p>'+
+      '<p>'+Number(r.deliveries)+' livraisons terminées. Les ventes directes et les ventes à crédit sont incluses dans le résultat.</p>'+
+      (daily?'<p data-projection>'+Number(r.pending)+' commandes affectées ou en livraison, y compris celles sans accord confirmé. '+(r.incomplete?'Coût ou montant manquant pour '+Number(r.incomplete)+' commande(s).':'Marge supplémentaire estimée aux coûts actuels '+money(r.extra)+'. La rémunération est déduite une seule fois.')+'</p>':'')+
       (r.missing?'<p>Calcul incomplet pour '+Number(r.missing)+' lignes sans coût à la vente.</p>':'')+
       (r.recent?.length?'<h3>Dernières charges</h3>'+r.recent.map(x=>'<p>'+new Date(x.created_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' · '+e(x.label)+' · '+euros(x.amount)+'</p>').join(''):'');
     }catch(err){if(n===seq)box.textContent=err.message;}
@@ -257,7 +263,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=eb4be782cd84e1b4');
+   const {mountEditor}=await import('./visual-editor.js?v=9e37b86c63d9a81e');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -378,6 +384,7 @@ function conversation(box,token,order,notice,tenant){
     card.querySelector('h2').textContent=o.name;
     card.querySelector('p').textContent=[o.address,({active:'En attente',assigned:'Affectée',in_delivery:'En livraison',delivered:'Livrée',cancelled:'Annulée'})[o.status],...(o.lines||[]).map(l=>l.name+' × '+l.qty+' '+l.unit),o.total!=null?euros(o.total):''].filter(Boolean).join(' · ');
     }
+    if(!token)form.hidden=completed(o.status);
     const html=o.messages.map(m=>'<p class="chat-bubble '+(m.author===data.role?'mine':'')+'"><b>'+e(m.author)+'</b> · '+new Date(m.sent_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'<br>'+e(m.body)+'</p>').join('');
     if(log.dataset.last!==String(marker)){
      const follow=!log.dataset.last||log.scrollHeight-log.scrollTop-log.clientHeight<60||latest?.author===data.role;
@@ -469,6 +476,7 @@ async function stockPanel(area,tenant,products,reload,notice){
   <small>Réservé ${fmt(heldStock.reserved)} · Disponible ${fmt(heldStock.available)}</small><small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
   <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
   <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
+  <button type="button" class="secondary" data-availability>${p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé'}</button><p role="status" data-availability-state></p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
   <label>Coût unitaire (€)<input type="number" step=".01" min="0" name="cost" placeholder="Inconnu" value="${p.cost_cents==null?'':p.cost_cents/100}"></label>
   <small>Les ventes passées conservent leur coût d’origine.</small><button>Enregistrer les tarifs</button></form>
@@ -495,6 +503,18 @@ async function stockPanel(area,tenant,products,reload,notice){
  list.querySelectorAll('[data-stock]').forEach((el,i)=>{
   const p=entries[i].p,base={p_tenant:tenant,p_product:p.id};
   const action=(p_action,args={})=>db.rpc('platform_inventory',{...base,p_action,...args});
+  const toggle=el.querySelector('[data-availability]');
+  toggle.onclick=async()=>{
+   if(!confirm(toggle.textContent+' — '+p.name+' ? Le stock physique reste inchangé.'))return;
+   toggle.disabled=true;
+   try{
+    await db.rpc('platform_availability',{...base,p_sold_out:!p.sold_out});
+    p.sold_out=!p.sold_out;
+    toggle.textContent=p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé';
+    el.querySelector('[data-availability-state]').textContent=p.sold_out?'Épuisé en boutique':'En vente si le dépôt a du stock disponible';
+   }catch(err){el.querySelector('[data-availability-state]').textContent=explain(err)}
+   finally{toggle.disabled=false}
+  };
   const adj=el.querySelector('[data-action=adjust]');
   adj.elements.mode.onchange=()=>{
    const count=adj.elements.mode.value==='count';
@@ -769,7 +789,7 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const load=new Map();
  for(const o of records)if(o.kind==='order'&&o.tour_id&&!completed(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
  const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(load.get(t.id)||0)+' en cours</option>').join('');
- const statuses=orders?{open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
+ const statuses=orders?{approval:'À valider',open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
  const cards=[...panel.querySelectorAll(':scope > article')];
  panel.querySelector('h2').insertAdjacentHTML('afterend',`
  <button class="secondary" data-create>Ajouter une ${orders?'commande':'tournée'}</button>
@@ -785,6 +805,17 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  const get=s=>panel.querySelector(s),search=get('input[type=search]'),status=get('[data-status]'),route=get('[data-route]'),bulk=get('.bulk');
  area.querySelector('[data-create]').onclick=()=>{const f=area.querySelector('#operation');f.scrollIntoView({block:'center'});f.elements.namedItem('name').focus({preventScroll:true});};
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const quick=document.createElement('div');
+ if(orders){
+  quick.className='order-shortcuts';
+  for(const key of ['','approval','assigned','in_delivery','delivered','cancelled']){
+   const button=document.createElement('button');
+   button.type='button';button.className='secondary';button.dataset.filter=key;
+   button.onclick=()=>{status.value=key;update()};
+   quick.append(button);
+  }
+  get('[data-results]').before(quick);
+ }
  const picks=[];
  const texts=entries.map((r,i)=>{
   const t=orders?byId.get(r.tour_id):r,card=cards[i];
@@ -793,11 +824,14 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
    const btn=document.createElement('button');btn.className='secondary';btn.type='button';
    btn.textContent={edit:'Modifier',archive:'Archiver',restore:'Restaurer'}[act];
    card.append(btn);
-   btn.onclick=async()=>{
+   if(act==='edit'&&orders){
+    btn.dataset.correct=r.id;
+    btn.onclick=()=>correctOrder(btn,r,tenant,()=>go('orders',state));
+   }else btn.onclick=async()=>{
     const data={previous:r.name,oldAddress:r.data.address};
     if(act==='edit'){
      data.name=prompt('Nom ou référence',r.name)?.trim();if(!data.name)return;
-     if(orders){data.address=prompt('Adresse',r.data.address)?.trim();if(!data.address)return}
+
     }else if(!confirm(btn.textContent+' '+r.name+' ?'))return;
     btn.disabled=true;
     try{await db.rpc('platform_manage_record',{p_tenant:tenant,p_id:r.id,p_action:act,p_data:data});if(area.isConnected)await go(orders?'orders':'tours',state)}
@@ -845,10 +879,16 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice){
  function update(){
   const q=norm(search.value),s=status.value;
   Object.assign(state,{query:search.value,status:s,route:route?.value||''});
+  const matches=(r,s)=>r.archived_at?s==='archived':!s||(s==='approval'&&!r.approved_at&&['active','assigned'].includes(r.status))||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
+  const relevant=(r,i)=>texts[i].includes(q)&&(!route?.value||r.tour_id===route.value);
+  for(const button of quick.children){
+   const key=button.dataset.filter;
+   button.setAttribute('aria-pressed',String(key===s));
+   button.textContent=(statuses[key]||'Toutes')+' · '+entries.filter((r,i)=>relevant(r,i)&&matches(r,key)).length;
+  }
   let count=0;
   entries.forEach((r,i)=>{
-   const match=r.archived_at?s==='archived':!s||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
-   cards[i].hidden=!(match&&texts[i].includes(q)&&(!route?.value||r.tour_id===route.value));
+   cards[i].hidden=!(matches(r,s)&&relevant(r,i));
    if(!cards[i].hidden)count++;
   });
   get('[data-results]').textContent=count+' / '+entries.length+(orders?' commandes':' tournées');
@@ -1049,6 +1089,7 @@ async function publicStore(host,slug,notice){
  }
  host.querySelectorAll('.shop-product').forEach(card=>{
   const p=products.get(card.dataset.productId);if(!p)return;
+  if(p.sold_out)return;
   const btn=document.createElement('button');btn.dataset.buy=p.id;
   btn.onclick=()=>{cart.set(p.id,Math.min(max(p),(cart.get(p.id)||0)+1000));update();};
   card.append(btn);
@@ -1448,5 +1489,78 @@ function routeImport(area,records,tenant,notice,reload){
    await db.rpc('platform_import_route',{p_tenant:tenant,p_tour:f.get('tour'),p_key:key,p_stops});
    if(area.isConnected){notice('Tournée importée.');await reload()}
   }catch(err){form.querySelector('[role=alert]').textContent=explain(err);btn.disabled=false}
+ };
+}
+
+function inbox(area,tenant,notice){
+ area.innerHTML='<section class="panel core-account"><h2>Discussions</h2><label>Rechercher une commande<input type="search" placeholder="Nom, adresse ou référence"></label><button class="secondary" data-reload>Actualiser</button><p role="status"></p><div data-inbox></div></section>';
+ const list=area.querySelector('[data-inbox]'),search=area.querySelector('input'),status=area.querySelector('[role=status]');
+ let rows=[],seq=0;
+ function render(){
+  const q=search.value.toLocaleLowerCase().trim();
+  const matches=rows.filter(x=>[x.name,x.address,x.id].join(' ').toLocaleLowerCase().includes(q));
+  status.textContent=matches.length+' discussion(s)';
+  const old=new Map([...list.children].map(d=>[d.dataset.chat,d]));
+  for(const x of matches){
+   const d=old.get(x.id)||document.createElement('details');
+   old.delete(x.id);
+   if(!d.dataset.chat){
+    d.dataset.chat=x.id;
+    d.innerHTML='<summary></summary><div></div>';
+    let stop;
+    d.ontoggle=()=>{
+     stop?.();
+     if(d.open)stop=conversation(d.querySelector('div'),null,x.id,notice,tenant);
+    };
+   }
+   d.querySelector('summary').innerHTML='<strong>'+e(x.name)+'</strong> · '+e(x.id.slice(0,8))+(completed(x.status)?' · Terminée':'')+'<br><small>'+e(x.address||'')+'</small><br><span>'+(x.sent_at?e(x.author)+' · '+new Date(x.sent_at).toLocaleString('fr-FR')+' — '+e(x.preview):'Démarrer la discussion')+'</span>';
+   list.append(d);
+  }
+  for(const d of old.values())d.remove();
+ }
+ async function load(){
+  const n=++seq;
+  try{
+   const data=await db.rpc('platform_inbox',{p_tenant:tenant});
+   if(area.isConnected&&n===seq){rows=data;render()}
+  }catch(err){if(n===seq)status.textContent=explain(err)}
+ }
+ search.oninput=render;area.querySelector('[data-reload]').onclick=load;
+ const timer=setInterval(()=>{if(!area.isConnected)clearInterval(timer);else if(!document.hidden&&!list.querySelector('[open]'))void load()},15000);
+ return load();
+}
+async function correctOrder(btn,r,tenant,reload){
+ btn.disabled=true;
+ const form=document.createElement('form');
+ form.className='core-account';form.dataset.correction=r.id;
+ btn.after(form);
+ form.innerHTML='<h3>Corriger la commande</h3><label>Nom ou référence<input name="name" maxlength="200" required></label><label>Adresse<input name="address" maxlength="250" required></label><div data-lines></div><label>Motif<input name="reason" maxlength="200" required></label><p role="alert"></p><button disabled>Enregistrer la correction</button><button type="button" class="secondary">Fermer</button>';
+ form.elements.namedItem('name').value=r.name;
+ form.elements.namedItem('address').value=r.data.address||'';
+ form.elements.namedItem('name').focus();
+ form.querySelector('[type=button]').onclick=()=>{form.remove();btn.disabled=false;btn.focus()};
+ const save=form.querySelector('button'),error=form.querySelector('[role=alert]');
+ let products=[],changed=false;
+ try{
+  products=await db.listProducts(tenant);
+  const items=form.querySelector('[data-lines]');
+  if(products.length&&(!r.lines||r.lines.every(l=>products.some(p=>p.id===l.id)))){
+   items.innerHTML='<details><summary>Modifier les articles</summary><p>Une modification des quantités applique les tarifs actuels à toute la commande. Mettez zéro pour retirer un article.</p>'+products.map(p=>'<label>'+e(p.name)+' · '+euros(p.price_cents)+' / '+e(p.unit)+'<input type="number" step=".001" min="0" required value="'+Number(r.lines?.find(l=>l.id===p.id)?.qty||0)+'"></label>').join('')+'<output></output></details>';
+   items.oninput=()=>{
+    changed=true;
+    items.querySelector('output').textContent='Nouveau total '+euros([...items.querySelectorAll('input')].reduce((a,x,i)=>a+Math.round(Number(x.value)*products[i].price_cents),0));
+   };
+  }
+  save.disabled=false;
+ }catch(err){error.textContent=explain(err);return}
+ form.onsubmit=async ev=>{
+  ev.preventDefault();if(save.disabled)return;
+  const data={...Object.fromEntries(new FormData(form)),previous:r.name,oldAddress:r.data.address,before:r.lines};
+  if(changed)data.items=[...form.querySelectorAll('[data-lines] input')].map((x,i)=>({id:products[i].id,qty:Number(x.value),price:products[i].price_cents})).filter(l=>l.qty>0);
+  save.disabled=true;
+  try{
+   await db.rpc('platform_correct_order',{p_tenant:tenant,p_id:r.id,p_data:data});
+   if(form.isConnected)await reload();
+  }catch(err){error.textContent=explain(err);error.scrollIntoView({block:'nearest'});save.disabled=false}
  };
 }

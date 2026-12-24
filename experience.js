@@ -31,6 +31,7 @@ export function normalizeSettings(input={}){
 export const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const euros=c=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(c||0)/100);
 const icons={
+ message:'<path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
  store:'<path d="M3 9l2-6h14l2 6M4 13v8h16v-8M3 9v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9z"/>',
  box:'<path d="m12 3 9 5-9 5-9-5 9-5zm-9 5v9l9 5 9-5V8M12 13v9"/>',
@@ -77,7 +78,7 @@ export function storefront(name,products,raw,sections){
  const css=['accent','background','surface','text','buttonColor','mutedColor'].map(k=>'--shop-'+k+':'+s[k]).join(';');
  const hero=s.hero==='image'&&s.heroImage?'image':s.hero==='minimal'?'minimal':'gradient';
  const blocks=normalizeSections(sections);
- const catalog=(list,title,subtitle='')=>'<div class="shop-section-title"><span class="shop-kicker">CATALOGUE</span><h2>'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div><div class="shop-products '+s.layout+'">'+(list.length?list.map(p=>'<article class="shop-product" data-product-id="'+e(p.id)+'" data-product-name="'+e(p.name.toLowerCase())+'">'+(s.productImages[p.id]?'<img class="product-image" src="'+e(s.productImages[p.id])+'" alt="">':'<span class="product-symbol">'+icon('box')+'</span>')+'<div><h3>'+e(p.name)+'</h3><small>'+e(p.unit)+(s.showAvailability?' · '+(Number(p.quantity??1)>0?'Disponible':'Indisponible'):'')+'</small></div>'+(s.showPrices?'<b>'+euros(p.price??p.price_cents)+'</b>':'')+'</article>').join(''):'<p>Aucun produit pour le moment.</p>')+'</div>';
+ const catalog=(list,title,subtitle='')=>'<div class="shop-section-title"><span class="shop-kicker">CATALOGUE</span><h2>'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div><div class="shop-products '+s.layout+'">'+(list.length?list.map(p=>'<article class="shop-product" data-product-id="'+e(p.id)+'" data-product-name="'+e(p.name.toLowerCase())+'">'+(s.productImages[p.id]?'<img class="product-image" src="'+e(s.productImages[p.id])+'" alt="">':'<span class="product-symbol">'+icon('box')+'</span>')+'<div><h3>'+e(p.name)+'</h3><small>'+e(p.unit)+(p.sold_out?' · Épuisé':s.showAvailability?' · '+(Number(p.quantity??1)>0?'Disponible':'Indisponible'):'')+'</small></div>'+(s.showPrices?'<b>'+euros(p.price??p.price_cents)+'</b>':'')+'</article>').join(''):'<p>Aucun produit pour le moment.</p>')+'</div>';
  const render=b=>{
   const title=b.title||'',body=b.body||'';
   const cta=b.link&&b.linkLabel?'<a class="shop-cta" href="'+e(b.link)+'">'+e(b.linkLabel)+'</a>':'';
