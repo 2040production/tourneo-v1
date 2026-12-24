@@ -1,8 +1,8 @@
-import {attachAccounts,selfPay} from './driver-accounts.js?v=b4ebbfc02a503879';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=b4ebbfc02a503879';
-import * as db from './supabase-client.js?v=b4ebbfc02a503879';
-import {ownerArea,planLabel} from './owner-ui.js?v=b4ebbfc02a503879';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=b4ebbfc02a503879';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=a0c90fedb772c270';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=a0c90fedb772c270';
+import * as db from './supabase-client.js?v=a0c90fedb772c270';
+import {ownerArea,planLabel} from './owner-ui.js?v=a0c90fedb772c270';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=a0c90fedb772c270';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -224,8 +224,22 @@ export async function openConnected(host,notice){
   }
   if(tab==='overview'){
    area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
-   <section class="panel"><h2>Ajouter une charge</h2><p>Les salaires et primes saisis dans Livreurs sont déjà comptés dans le résultat après rémunération. Ne les saisissez pas une seconde fois.</p><form id="expense"><label>Libellé<input name="label" required maxlength="100"></label><label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label><button>Enregistrer la charge</button></form></section>`;
+   <section class="panel core-account"><h2>Charges de l’entreprise</h2>
+   <div data-expenses></div>
+   <details><summary>Ajouter une charge</summary>
+   <p>Saisissez uniquement les frais qui ne sont pas déjà inclus dans les prix d’achat ou la paie.</p>
+   <form id="expense"><label>Fréquence<select name="mode"><option value="once">Ponctuelle · trajet, péage…</option><option value="monthly">Fixe mensuelle · local, assurance…</option></select></label>
+   <label>Libellé<input name="label" required maxlength="100" placeholder="Trajet fournisseur"></label>
+   <label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label>
+   <label><span data-date-label>Date de la dépense</span><input type="date" name="date" min="1900-01-01" required></label>
+   <small data-explanation>Déduite une seule fois à cette date.</small><p role="alert"></p><button>Enregistrer la charge</button></form></details></section>`;
    const period=area.querySelector('#period'),form=area.querySelector('#expense'),box=area.querySelector('#report');
+   const expenses=area.querySelector('[data-expenses]'),date=form.elements.namedItem('date'),mode=form.elements.namedItem('mode');
+   mode.onchange=()=>{
+    const monthly=mode.value==='monthly';
+    form.querySelector('[data-date-label]').textContent=monthly?'Premier jour facturé':'Date de la dépense';
+    form.querySelector('[data-explanation]').textContent=monthly?'Montant mensuel réparti sur les jours du mois à partir de cette date, jusqu’à arrêt.':'Déduite une seule fois à cette date.';
+   };
    let seq=0,key=crypto.randomUUID();
    async function load(){
     const n=++seq,detail=area.querySelector('#profitability');
@@ -238,22 +252,46 @@ export async function openConnected(host,notice){
      if(n!==seq)return;
      const money=v=>v==null?'À compléter':euros(v);
      const daily=period.value==='day';
-     const metrics=[['Résultat réalisé',r.after_payroll],...(daily?[['Si toutes les tournées actives aboutissent',r.forecast]]:[]),['Marge à réaliser pour couvrir les frais',r.after_payroll==null?null:Math.max(0,-r.after_payroll)],['Chiffre d’affaires',r.sales],['Réglé sur livraisons',r.paid],['Reste sur livraisons',r.due]];
-     box.innerHTML='<div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+money(value)+'</strong></article>').join('')+'</div>'+
-      '<p>Marge brute '+money(r.margin)+' · Charges '+money(-r.expenses)+' · Rémunération au prorata, primes et régularisations '+money(-r.wages)+'</p>'+
-      '<p>'+Number(r.deliveries)+' livraisons terminées. Les ventes directes et les ventes à crédit sont incluses dans le résultat.</p>'+
-      (daily?'<p data-projection>'+Number(r.pending)+' commandes affectées ou en livraison, y compris celles sans accord confirmé. '+(r.incomplete?'Coût ou montant manquant pour '+Number(r.incomplete)+' commande(s).':'Marge supplémentaire estimée aux coûts actuels '+money(r.extra)+'. La rémunération est déduite une seule fois.')+'</p>':'')+
-      (r.missing?'<p>Calcul incomplet pour '+Number(r.missing)+' lignes sans coût à la vente.</p>':'')+
-      (r.recent?.length?'<h3>Dernières charges</h3>'+r.recent.map(x=>'<p>'+new Date(x.created_at).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'})+' · '+e(x.label)+' · '+euros(x.amount)+'</p>').join(''):'');
+     const dateLabel=x=>x.split('-').reverse().join('/');
+     date.max=r.today;if(!date.value)date.value=r.today;
+     const metrics=[['Bénéfice réalisé',r.after_payroll],...(daily?[['Prévision avec les tournées actives',r.forecast]]:[]),['Marge restant à réaliser pour couvrir les frais',r.after_payroll==null?null:Math.max(0,-r.after_payroll)],['Reste à encaisser sur livraisons',r.due]];
+     const deduction=x=>x==null?null:-x;
+     const rows=[['Ventes directes et livrées',r.sales],['Achat des produits vendus',deduction(r.costs)],['Marge brute',r.margin],['Frais ponctuels',deduction(r.once)],['Charges fixes au prorata',deduction(r.fixed)],['Salaires, primes et régularisations',deduction(r.wages)],['Bénéfice réalisé',r.after_payroll]];
+     box.innerHTML='<div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'À compléter':money(value))+'</strong></article>').join('')+'</div>'+
+      '<h3>Calcul du bénéfice</h3><dl class="cost-breakdown">'+rows.map(([label,x])=>'<div><dt>'+label+'</dt><dd>'+money(x)+'</dd></div>').join('')+'</dl>'+
+      '<p>'+Number(r.deliveries)+' livraison(s) · '+money(r.paid)+' réglés. Les ventes à crédit sont incluses dans le bénéfice.</p>'+
+      (daily?'<p data-projection>'+Number(r.pending)+' commande(s) affectée(s) ou en livraison, y compris sans accord confirmé. '+(r.incomplete?'Coût ou montant manquant pour '+Number(r.incomplete)+' commande(s).':'Marge supplémentaire estimée '+money(r.extra)+'. La paie et les charges sont déduites une seule fois.')+'</p>':'')+
+      (r.missing?'<p role="status">'+Number(r.missing)+' ligne(s) vendue(s) sans coût connu. Les nouveaux prix ne modifient pas les ventes passées.</p>':'')+
+      (r.unpriced?'<button class="secondary" data-unpriced>Compléter les prix d’achat · '+Number(r.unpriced)+'</button>':'');
+     box.querySelector('[data-unpriced]')?.addEventListener('click',async()=>{
+      await dashboard('stock',chosen);
+      const f=host.querySelector('#inventory-filter');if(f){f.value='unknown';f.dispatchEvent(new Event('change'));f.focus()}
+     });
+     function entry(x){
+      const fixed=x.share!=null;
+      return '<div class="cost-entry"><strong>'+e(x.label)+' · '+money(x.amount)+(fixed?' / mois':'')+'</strong><small>'+
+       (fixed?'Du '+dateLabel(x.starts)+(x.stops?' au '+dateLabel(x.stops):' · active')+' · '+money(x.share)+' sur la période':dateLabel(x.starts))+'</small>'+
+       (fixed&&!x.stops?'<button class="secondary" data-cost-op="stop" data-id="'+e(x.id)+'">Arrêter après aujourd’hui</button>':'')+
+       '<button class="secondary" data-cost-op="void" data-id="'+e(x.id)+'">Annuler cette saisie</button></div>';
+     }
+     expenses.innerHTML='<details><summary>Charges mensuelles · '+money(r.fixed)+'</summary>'+ (r.recurring.map(entry).join('')||'<p>Aucune charge fixe sur cette période.</p>')+'</details>'+
+      '<details><summary>Frais ponctuels · '+money(r.once)+'</summary>'+((r.recent||[]).map(entry).join('')||'<p>Aucun frais ponctuel sur cette période.</p>')+'</details><p role="alert"></p>';
+     expenses.querySelectorAll('[data-cost-op]').forEach(btn=>btn.onclick=async()=>{
+      const op=btn.dataset.costOp;
+      if(!confirm(btn.parentElement.querySelector('strong').textContent+' — '+(op==='stop'?'Arrêter à partir de demain ?':'Annuler cette saisie pour toutes les périodes ? Les bénéfices passés seront recalculés.')))return;
+      btn.disabled=true;
+      try{await db.rpc('platform_budget',{p_tenant:chosen,p_id:btn.dataset.id,p_action:op});await load();notice('Charges mises à jour.')}
+      catch(err){expenses.querySelector('[role=alert]').textContent=explain(err);btn.disabled=false}
+     });
     }catch(err){if(n===seq)box.textContent=err.message;}
    }
    period.onchange=load;
    form.onsubmit=async ev=>{
     ev.preventDefault();const f=new FormData(form),b=form.querySelector('button'),amount=Math.round(Number(f.get('amount'))*100);
-    if(b.disabled||!confirm('Enregistrer '+f.get('label')+' pour '+euros(amount)+' ?'))return;
+    if(b.disabled||!confirm('Enregistrer '+f.get('label')+' pour '+euros(amount)+(mode.value==='monthly'?' par mois à partir du ':' le ')+date.value+' ?'))return;
     b.disabled=true;
-    try{await db.rpc('platform_expense',{p_tenant:chosen,p_id:key,p_label:f.get('label'),p_amount:amount});key=crypto.randomUUID();form.reset();await load();notice('Charge enregistrée.');}
-    catch(err){notice(err.message);}finally{b.disabled=false;}
+    try{await db.rpc('platform_budget',{p_tenant:chosen,p_id:key,p_action:mode.value,p_date:date.value,p_label:f.get('label'),p_amount:amount});key=crypto.randomUUID();form.reset();mode.onchange();form.querySelector('[role=alert]').textContent='';await load();notice('Charge enregistrée.');}
+    catch(err){form.querySelector('[role=alert]').textContent=explain(err);}finally{b.disabled=false;}
    };
    await load();return;
   }
@@ -263,7 +301,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=b4ebbfc02a503879');
+   const {mountEditor}=await import('./visual-editor.js?v=a0c90fedb772c270');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -284,15 +322,17 @@ export async function openConnected(host,notice){
    form.querySelector('#reset-settings').onclick=()=>{form.reset();form.dispatchEvent(new Event('input'));};
    return;
   }
-  area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix (€)<input name="price" type="number" min="0" step=".01" required></label><button>Ajouter</button></form></section>'+
-   '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
+  area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix de vente par unité (€)<input name="price" type="number" min="0" step=".01" required></label><label>Prix d’achat par unité (€)<input name="cost" type="number" min="0" step=".01" inputmode="decimal" required></label><small>Indiquez zéro uniquement si le produit est gratuit.</small><button>Ajouter</button></form></section>'+
+   '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500,"cost_cents":250}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
   if(tab==='stock'&&staff){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
    await selfPay(area,chosen,notice);return;
   }
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
-  area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.rpc('platform_add_product',{p_tenant:chosen,p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}});
+  area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);const b=ev.target.querySelector('button');if(b.disabled)return;b.disabled=true;
+   try{if(Number(f.get('cost'))>Number(f.get('price'))&&!confirm('Le prix de vente est inférieur au prix d’achat. Continuer ?'))return;
+   await db.rpc('platform_product_costed',{p_tenant:chosen,p_cost:Math.round(Number(f.get('cost'))*100),p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}finally{b.disabled=false}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{
    ev.preventDefault();const form=ev.target,f=new FormData(form),btn=form.querySelector('button');
    if(btn.disabled)return;
@@ -478,7 +518,7 @@ async function stockPanel(area,tenant,products,reload,notice){
   <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
   <button type="button" class="secondary" data-availability>${p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé'}</button><p role="status" data-availability-state></p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
-  <label>Coût unitaire (€)<input type="number" step=".01" min="0" name="cost" placeholder="Inconnu" value="${p.cost_cents==null?'':p.cost_cents/100}"></label>
+  <label>Prix d’achat par unité (€)<input required type="number" step=".01" min="0" name="cost" placeholder="Inconnu" value="${p.cost_cents==null?'':p.cost_cents/100}"></label>
   <small>Les ventes passées conservent leur coût d’origine.</small><button>Enregistrer les tarifs</button></form>
   <form data-action="adjust"><label>Stock du dépôt<select name="mode"><option value="receipt">Ajouter une entrée</option><option value="count">Corriger après comptage</option></select></label>
   <label><span>Quantité à ajouter</span><input name="qty" type="number" required min=".001" step=".001"></label>
