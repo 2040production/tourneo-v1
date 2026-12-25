@@ -1,11 +1,11 @@
-import {tour as guidedVisit,portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=0df8cd4cf3980d13';
-import {routing,forecast} from './smart.js?v=0df8cd4cf3980d13';
-import {tripPanel} from './trip.js?v=0df8cd4cf3980d13';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=0df8cd4cf3980d13';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=0df8cd4cf3980d13';
-import * as db from './supabase-client.js?v=0df8cd4cf3980d13';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=0df8cd4cf3980d13';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=0df8cd4cf3980d13';
+import {tour as guidedVisit,portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=d2036718ffc02ad3';
+import {routing,forecast} from './smart.js?v=d2036718ffc02ad3';
+import {tripPanel} from './trip.js?v=d2036718ffc02ad3';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=d2036718ffc02ad3';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=d2036718ffc02ad3';
+import * as db from './supabase-client.js?v=d2036718ffc02ad3';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=d2036718ffc02ad3';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=d2036718ffc02ad3';
 const requests=new WeakMap();
 async function submitOnce(control,p_tenant,p_action,p_data){
  const form=control.form||control;
@@ -72,9 +72,20 @@ export async function openConnected(host,notice){
   const [tenants,operator]=await Promise.all([db.listTenants(tab==='design'),db.isOperator()]);
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
   if(!operator&&!chosen){
-   host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Ouvrez une boutique ou utilisez votre lien privé pour rejoindre une entreprise.</p><button>Se déconnecter</button></section>';
+   host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Votre compte est actif. Pour commander, ouvrez le lien de la boutique. Pour rejoindre une équipe, ouvrez votre invitation. Aucune demande supplémentaire à envoyer.</p><button>Se déconnecter</button></section>';
    const leave=host.querySelector('button');leave.onclick=()=>{db.logout();openConnected(host,notice);};
-   support(host,null,false,'overview',leave);portfolio(leave);
+   portfolio(leave);
+   const request=document.createElement('button');
+   request.type='button';request.className='secondary';request.dataset.businessAccess='1';
+   request.textContent='Futur admin · Créer mon entreprise ou suivre ma demande';
+   leave.before(request);
+   request.onclick=()=>{
+    support(host,null,false,'overview',request);
+    const panel=request.previousElementSibling;
+    request.remove();
+    panel.querySelector('summary').focus();
+   };
+   if(loginForm.dataset.business==='1')request.click();
    return;
   }
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
@@ -548,7 +559,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=0df8cd4cf3980d13');
+   const {mountEditor}=await import('./visual-editor.js?v=d2036718ffc02ad3');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}

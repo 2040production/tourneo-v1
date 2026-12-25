@@ -1,5 +1,5 @@
-import {stock,margin} from './core/tourneo.js?v=0df8cd4cf3980d13';
-import {euros} from './experience.js?v=0df8cd4cf3980d13';
+import {stock,margin} from './core/tourneo.js?v=d2036718ffc02ad3';
+import {euros} from './experience.js?v=d2036718ffc02ad3';
 
 export function floralDemo(open,signup){
  const dlg=document.createElement('dialog');

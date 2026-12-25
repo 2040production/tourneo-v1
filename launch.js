@@ -1,6 +1,6 @@
-import {floralDemo} from './floral.js?v=0df8cd4cf3980d13';
-import * as db from './supabase-client.js?v=0df8cd4cf3980d13';
-import {escapeHtml as e,euros} from './experience.js?v=0df8cd4cf3980d13';
+import {floralDemo} from './floral.js?v=d2036718ffc02ad3';
+import * as db from './supabase-client.js?v=d2036718ffc02ad3';
+import {escapeHtml as e,euros} from './experience.js?v=d2036718ffc02ad3';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -22,14 +22,15 @@ export function welcome(host,form,invite){
  hero.innerHTML=`<small>TOURNEO · COMMERCE ET LIVRAISON</small>
  <h2>De la boutique à la dernière livraison.</h2>
  <p>Suivez vos commandes, votre stock et vos marges. Livrez vous-même ou organisez les tournées de votre équipe.</p>
- <div class="launch-links"><button data-join>Créer mon compte</button><button class="secondary" data-login>Connexion</button></div>
- <small>Après inscription, demandez l’ouverture de votre entreprise ou utilisez votre invitation.</small>
+ <div class="launch-links"><button data-join>Créer mon entreprise</button><button class="secondary" data-login>Connexion</button></div>
+ <small>Seul le responsable demande l’ouverture de son entreprise. Client ? Utilisez le lien de la boutique. Membre ou livreur ? Ouvrez votre invitation.</small>
  <button type="button" data-demo aria-haspopup="dialog">Essayer une livraison · Sans compte →</button>
  <details data-offers><summary>Comparer Gratuit et Premium</summary><div role="status"></div></details>`;
  host.prepend(hero);
- hero.querySelector('[data-join]').onclick=()=>mode(true);
- hero.querySelector('[data-login]').onclick=()=>mode(false);
- floralDemo(hero.querySelector('[data-demo]'),()=>mode(true));
+ const business=()=>{form.dataset.business='1';mode(true);title.textContent='Compte du futur administrateur'};
+ hero.querySelector('[data-join]').onclick=business;
+ hero.querySelector('[data-login]').onclick=()=>{delete form.dataset.business;mode(false)};
+ floralDemo(hero.querySelector('[data-demo]'),business);
  const offers=hero.querySelector('[data-offers]');
  offers.ontoggle=async()=>{
   if(!offers.open||offers.dataset.ready)return;
@@ -133,9 +134,9 @@ export function support(host,tenant,owner,tab,anchor){
  const labels={orders:'Commandes',stock:'Stock',tours:'Tournées',design:'Boutique',overview:'Compte et formule'};
  const states={new:'Reçue',working:'En cours',done:'Résolue'};
  const personal=!tenant&&!owner;
- panel.innerHTML=`<summary>${owner?'Demandes clients':personal?'Demander l’ouverture de mon entreprise':'Aide et support'}</summary>
+ panel.innerHTML=`<summary>${owner?'Demandes clients':personal?'Ouverture de mon entreprise · Suivi':'Aide et support'}</summary>
  ${owner?'':(personal?'':topics.sort((a,b)=>Number(b===tab)-Number(a===tab)).map(k=>'<details><summary>'+faq[k][0]+'</summary><p>'+faq[k][1]+'</p></details>').join(''))+
- '<form data-ticket><label>Rubrique<select name="topic">'+(personal?'<option>Ouverture entreprise</option>':'')+topics.map(k=>'<option>'+labels[k]+'</option>').join('')+'<option>Autre problème</option></select></label><label>'+(personal?'Nom de votre entreprise, pseudo de connexion et activité':'Votre demande')+'<textarea name="body" rows="3" required minlength="5" maxlength="1500"></textarea></label><small>Ne transmettez ni mot de passe ni données client. La réponse sera visible ici.</small><button>Envoyer au support</button><span role="status"></span></form>'}
+ '<form data-ticket><label>Rubrique<select name="topic">'+(personal?'<option>Ouverture entreprise</option>':'')+topics.map(k=>'<option>'+labels[k]+'</option>').join('')+'<option>Autre problème</option></select></label><label>'+(personal?'<span data-request-label>Nom de votre entreprise, pseudo de connexion et activité</span>':'Votre demande')+'<textarea name="body" rows="3" required minlength="5" maxlength="1500"></textarea></label><small>Ne transmettez ni mot de passe ni données client. La réponse sera visible ici.</small><button>Envoyer au support</button><span role="status"></span></form>'}
  <h3>${owner?'Suivi des demandes':'Mes demandes'}</h3>
  <label>État<select data-filter-help><option value="">Tous</option>${Object.entries(states).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')}</select></label>
  <button class="secondary" data-reload-help>Actualiser les demandes</button><div data-tickets></div>`;
@@ -168,6 +169,9 @@ export function support(host,tenant,owner,tab,anchor){
   }catch{list.textContent='Demandes indisponibles. Utilisez Actualiser pour réessayer.'}
  }
  if(form){
+  if(personal)form.elements.topic.onchange=()=>{
+   form.querySelector('[data-request-label]').textContent=form.elements.topic.value==='Ouverture entreprise'?'Nom de votre entreprise, pseudo de connexion et activité':'Votre demande';
+  };
   drafts(form,tenant,'support');
   form.onsubmit=async ev=>{
    ev.preventDefault();const button=form.querySelector('button'),status=form.querySelector('span');
