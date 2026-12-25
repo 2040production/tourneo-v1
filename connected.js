@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=74059590d20ffb23';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=74059590d20ffb23';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=74059590d20ffb23';
-import * as db from './supabase-client.js?v=74059590d20ffb23';
-import {ownerArea,planLabel} from './owner-ui.js?v=74059590d20ffb23';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=74059590d20ffb23';
+import {tripPanel} from './trip.js?v=9127473487de1d7b';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=9127473487de1d7b';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=9127473487de1d7b';
+import * as db from './supabase-client.js?v=9127473487de1d7b';
+import {ownerArea,planLabel} from './owner-ui.js?v=9127473487de1d7b';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9127473487de1d7b';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -80,7 +80,7 @@ export async function openConnected(host,notice){
   const area=host.querySelector('#connected-area');
   if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
-   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';return;}
+   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';ownerPushTest(area);return;}
    if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
    else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
    area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
@@ -293,7 +293,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=74059590d20ffb23');
+   const {mountEditor}=await import('./visual-editor.js?v=9127473487de1d7b');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -1716,5 +1716,35 @@ async function correctOrder(btn,r,tenant,reload){
    await db.rpc('platform_correct_order',{p_tenant:tenant,p_id:r.id,p_data:data});
    if(form.isConnected)await reload();
   }catch(err){error.textContent=explain(err);error.scrollIntoView({block:'nearest'});save.disabled=false}
+ };
+}
+
+function ownerPushTest(area){
+ const panel=document.createElement('section');
+ panel.className='card';
+ panel.innerHTML='<h3>Notifications</h3><p>Sur iPhone, ouvrez TOURNEO depuis l’écran d’accueil. Le test utilise l’alerte « Nouveau message de livraison » sans créer de commande.</p><button type="button">Tester les notifications</button><p role="status"></p>';
+ area.append(panel);
+ const button=panel.querySelector('button'),status=panel.querySelector('[role=status]');
+ button.onclick=async()=>{
+  if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window)){
+   status.textContent='Notifications indisponibles. Utilisez l’application installée sur votre téléphone.';return;
+  }
+  button.disabled=true;
+  try{
+   if(await Notification.requestPermission()!=='granted'){status.textContent='Autorisez les notifications dans les réglages.';return;}
+   status.textContent='Préparation du test…';
+   const reg=await navigator.serviceWorker.register('./alerts.js',{scope:'./'});
+   await navigator.serviceWorker.ready;
+   let sub=await reg.pushManager.getSubscription();
+   if(!sub){
+    const res=await fetch('https://iqyqqagwuxgveloawmhz.supabase.co/functions/v1/push-v1',{credentials:'omit',cache:'no-store'});
+    const raw=(await res.json()).key.replace(/-/g,'+').replace(/_/g,'/');
+    const applicationServerKey=Uint8Array.from(atob(raw.padEnd(Math.ceil(raw.length/4)*4,'=')),ch=>ch.charCodeAt(0));
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+   }
+   await db.rpc('platform_push_check',{p_endpoint:sub.endpoint});
+   status.textContent='Test en attente. Revenez à l’écran d’accueil et vérifiez les notifications dans une minute.';
+  }catch{status.textContent='Test indisponible. Vérifiez les autorisations et réessayez dans une minute.';}
+  finally{button.disabled=false;}
  };
 }
