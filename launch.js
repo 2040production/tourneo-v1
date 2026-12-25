@@ -1,0 +1,185 @@
+import * as db from './supabase-client.js?v=ed2fe1597a6dfa9e';
+import {escapeHtml as e,euros} from './experience.js?v=ed2fe1597a6dfa9e';
+
+export function welcome(host,form,invite){
+ const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
+ const title=host.querySelector('h1'),initial=title.textContent;
+ function mode(create){
+  title.textContent=create?'Créer mon compte':initial;
+  password.autocomplete=create?'new-password':'current-password';
+  password.minLength=create?10:1;
+  enter.value=create?'signup':'login';
+  enter.textContent=create?'Créer mon compte':'Se connecter';
+  signup.textContent=create?'Déjà inscrit ? Se connecter':'Créer mon compte';
+  form.querySelector('[role=status]').textContent=create?'Pseudo de 3 à 30 caractères ou e-mail. Mot de passe de 10 caractères minimum.':'';
+  form.elements.email.focus();
+ }
+ signup.type='button';signup.onclick=()=>mode(enter.value!=='signup');
+ if(invite)return;
+ const hero=document.createElement('section');
+ hero.className='launch';
+ hero.innerHTML=`<small>TOURNEO · COMMERCE ET LIVRAISON</small>
+ <h2>De la boutique à la dernière livraison.</h2>
+ <p>Suivez vos commandes, votre stock et vos marges. Livrez vous-même ou organisez les tournées de votre équipe.</p>
+ <div class="launch-links"><button data-join>Créer mon compte</button><button class="secondary" data-login>Connexion</button></div>
+ <small>Après inscription, demandez l’ouverture de votre entreprise ou utilisez votre invitation.</small>
+ <details data-demo><summary>Essayer une livraison</summary>
+ <p>Démo fictive · Atelier floral</p><div role="status"></div><button></button></details>
+ <details data-offers><summary>Comparer Gratuit et Premium</summary><div role="status"></div></details>`;
+ host.prepend(hero);
+ hero.querySelector('[data-join]').onclick=()=>mode(true);
+ hero.querySelector('[data-login]').onclick=()=>mode(false);
+ const demo=hero.querySelector('[data-demo]'),action=demo.querySelector('button');
+ const states=[['Commande reçue','2 bouquets · 48 €','Valider la commande'],['À affecter','4 bouquets en stock','Je livre moi-même'],['En livraison','2 réservés · 2 disponibles','Confirmer la livraison'],['Livrée','48 € encaissés · 2 bouquets en stock','Recommencer']];
+ let step=0;
+ function draw(){
+  const [name,info,label]=states[step];
+  demo.querySelector('[role=status]').innerHTML='<small>Étape '+(step+1)+' / 4</small><strong>'+name+'</strong><p>'+info+'</p>';
+  action.textContent=label;
+ }
+ action.onclick=()=>{step=(step+1)%states.length;draw()};draw();
+ const offers=hero.querySelector('[data-offers]');
+ offers.ontoggle=async()=>{
+  if(!offers.open)return;
+  const out=offers.querySelector('div');out.textContent='Chargement…';
+  try{
+   const plans=await db.rpc('platform_offers',{});
+   out.innerHTML=plans.map(p=>'<article><strong>'+(p.code==='free'?'Gratuit':'Premium')+' · '+euros(p.price)+' / mois</strong><p>'+(p.code==='free'?Number(p.products)+' produits · '+Number(p.orders)+' commandes par jour · '+Number(p.drivers)+' livreur · '+Number(p.tours)+' tournée par jour · 3 photos':'Import de produits et de tournées · 100 photos ou vidéos · 100 Mo')+'</p></article>').join('')+'<small>Sans prélèvement automatique. Activation par le gestionnaire de la plateforme.</small>';
+  }catch{out.textContent='Tarifs indisponibles. Rouvrez ce panneau pour réessayer.'}
+ };
+}
+
+export function startGuide(area,tenant,go){
+ const panel=document.createElement('details');
+ panel.className='panel start-guide';
+ panel.innerHTML='<summary>Configurer mon activité</summary><div role="status"></div>';
+ area.prepend(panel);
+ const out=panel.querySelector('div');
+ const steps=[['stock','Ajouter un premier produit','Saisissez le stock initial et les prix de vente et d’achat.'],['design','Personnaliser ma boutique','Préparez le thème, publiez puis partagez le lien.'],['orders','Créer ou recevoir une commande','Vérifiez les coordonnées et les quantités avant de valider.'],['tours','Organiser une tournée','Sélectionnez un livreur ou choisissez « Je livre moi-même ».']];
+ async function load(){
+  try{
+   const state=await db.rpc('platform_startup',{p_tenant:tenant.id});
+   const list=steps.filter(([k])=>k!=='design'||tenant.shop_enabled);
+   const done=list.filter(([k])=>state[k]).length;
+   panel.querySelector('summary').textContent='Premiers pas · '+done+' / '+list.length;
+   out.innerHTML='<progress value="'+done+'" max="'+list.length+'" aria-label="Configuration"></progress>'+
+    list.map(([k,label,help])=>'<button class="secondary" data-go="'+k+'"><strong>'+(state[k]?'✓ ':'')+label+'</strong><small>'+help+'</small></button>').join('');
+   if(!done&&!area.querySelector('.support[open]'))panel.open=true;
+   out.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  }catch{out.innerHTML='<button class="secondary">Réessayer la configuration</button>';out.querySelector('button').onclick=load}
+ }
+ load();
+}
+
+export function watchNetwork(host){
+ const bar=document.createElement('div');bar.className='net-state';bar.setAttribute('role','status');
+ host.before(bar);
+ const update=()=>{
+  bar.hidden=navigator.onLine;
+  bar.textContent='Hors connexion. Vos saisies restent ici. Reconnectez-vous puis vérifiez avant de renvoyer.';
+ };
+ window.addEventListener('offline',update);window.addEventListener('online',update);update();
+ return ()=>{bar.remove();window.removeEventListener('offline',update);window.removeEventListener('online',update)};
+}
+export function drafts(form,tenant,kind){
+ if(!form||!db.actor())return;
+ const slot='tourneo:draft:'+db.actor()+':'+tenant+':'+kind;
+ const status=document.createElement('div');status.setAttribute('role','status');status.className='local-draft';
+ form.prepend(status);
+ const fields=()=>[...form.elements].filter(f=>f.name&&!['password','file','submit','button','hidden'].includes(f.type));
+ const remove=()=>{try{sessionStorage.removeItem(slot)}catch{}};
+ const expires=()=>{try{
+  const data=JSON.parse(sessionStorage.getItem(slot));
+  if(data&&Date.now()-data.time>=3600000)remove();
+ }catch{}};
+ let expiry;
+ const save=()=>{
+  try{
+   clearTimeout(expiry);expiry=setTimeout(expires,3600100);
+   sessionStorage.setItem(slot,JSON.stringify({time:Date.now(),values:Object.fromEntries(fields().filter(f=>f.value).map(f=>[f.name,f.value])),key:form.dataset.once}));
+  }catch{status.textContent='Brouillon indisponible sur cet appareil. Gardez cette page ouverte.'}
+ };
+ let saved;
+ try{saved=JSON.parse(sessionStorage.getItem(slot))}catch{}
+ if(saved&&Date.now()-saved.time<3600000){
+  expiry=setTimeout(expires,3600100-(Date.now()-saved.time));
+  const missing=Object.keys(saved.values).some(name=>!fields().some(f=>f.name===name));
+  for(const field of fields())if(Object.hasOwn(saved.values,field.name))field.value=saved.values[field.name];
+  if(saved.key)form.dataset.once=saved.key;
+  status.textContent=missing?'Brouillon incomplet. Vérifiez les produits et les disponibilités.':saved.key?'Dernier envoi non confirmé. Vérifiez la liste avant de réessayer sans modifier la saisie.':'Brouillon restauré. Vérifiez les montants avant de valider.';
+  const reset=document.createElement('button');reset.type='button';reset.dataset.resetDraft='';reset.className='secondary';reset.textContent='Effacer le brouillon';
+  reset.onclick=()=>{if(!confirm('Effacer la saisie locale ? Cette action ne supprime aucune opération enregistrée.'))return;form.reset();delete form.dataset.once;remove();reset.remove();status.remove();form.oninput?.()};
+  form.append(reset);
+ }else remove();
+ form.addEventListener('input',save);
+ form.addEventListener('input',()=>{if(!status.textContent)status.textContent='Brouillon dans cet onglet · reprise pendant 1 h. Effacé à la déconnexion.'},{once:true});
+ form.storeDraft=save;
+ form.clearDraft=()=>{clearTimeout(expiry);remove();delete form.dataset.once;status.textContent='';form.querySelector('[data-reset-draft]')?.remove()};
+}
+
+const faq={
+ orders:['Une commande semble bloquée ?', 'Filtrez par état. Vérifiez l’accord du client, la tournée et le stock disponible. Après une coupure, recherchez la commande avant tout nouvel envoi.'],
+ tours:['Comment livrer seul ?', 'Choisissez « Je livre moi-même », créez une tournée et affectez les commandes validées. Ouvrez ensuite le mode conduite.'],
+ stock:['Pourquoi le stock disponible est-il inférieur au stock physique ?', 'Les quantités réservées attendent une livraison. Vérifiez les commandes affectées avant de corriger un écart.'],
+ design:['Comment ouvrir ma boutique ?', 'Enregistrez votre thème, publiez-le et vérifiez le lien public. Les vidéos nécessitent Premium.'],
+ overview:['Où retrouver ma formule ?', 'Ouvrez « Ma formule et tarifs » sur la vue générale. Vous pouvez demander un changement au support.']
+};
+export function support(host,tenant,owner,tab,anchor){
+ const panel=document.createElement('details');
+ panel.className='panel support';
+ if(anchor)anchor.before(panel);else host.append(panel);
+ const topics=Object.keys(faq);
+ const labels={orders:'Commandes',stock:'Stock',tours:'Tournées',design:'Boutique',overview:'Compte et formule'};
+ const states={new:'Reçue',working:'En cours',done:'Résolue'};
+ const personal=!tenant&&!owner;
+ panel.innerHTML=`<summary>${owner?'Demandes clients':personal?'Demander l’ouverture de mon entreprise':'Aide et support'}</summary>
+ ${owner?'':(personal?'':topics.sort((a,b)=>Number(b===tab)-Number(a===tab)).map(k=>'<details><summary>'+faq[k][0]+'</summary><p>'+faq[k][1]+'</p></details>').join(''))+
+ '<form data-ticket><label>Rubrique<select name="topic">'+(personal?'<option>Ouverture entreprise</option>':'')+topics.map(k=>'<option>'+labels[k]+'</option>').join('')+'<option>Autre problème</option></select></label><label>'+(personal?'Nom de votre entreprise, pseudo de connexion et activité':'Votre demande')+'<textarea name="body" rows="3" required minlength="5" maxlength="1500"></textarea></label><small>Ne transmettez ni mot de passe ni données client. La réponse sera visible ici.</small><button>Envoyer au support</button><span role="status"></span></form>'}
+ <h3>${owner?'Suivi des demandes':'Mes demandes'}</h3>
+ <label>État<select data-filter-help><option value="">Tous</option>${Object.entries(states).map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')}</select></label>
+ <button class="secondary" data-reload-help>Actualiser les demandes</button><div data-tickets></div>`;
+ const get=q=>panel.querySelector(q),filter=get('[data-filter-help]'),list=get('[data-tickets]'),form=get('[data-ticket]');
+ const rpc=(p_action,p_payload)=>db.rpc('platform_support',{p_tenant:tenant,p_action,p_payload});
+ let page=0,revision=0;
+ async function load(){
+  const rev=++revision;
+  list.textContent='Chargement…';
+  try{
+   const data=await rpc('list',{page,filter:filter.value});
+   if(rev!==revision)return;
+   list.innerHTML=data.slice(0,20).map(x=>`<article><strong>${e(x.topic)} · ${states[x.state]}</strong>
+    <small>${e(x.company||'Compte individuel')} · ${new Date(x.created_at).toLocaleString('fr-FR')}</small>
+    <p>${e(x.body)}</p>${x.answer?'<p><strong>Réponse</strong><br>'+e(x.answer)+'</p>':''}
+    ${owner?'<form><label>Réponse visible par le demandeur<textarea name="answer" required minlength="2" maxlength="1500">'+e(x.answer)+'</textarea></label><label>État<select name="state"><option value="working">En cours</option><option value="done">Résolue</option></select></label><button>Enregistrer la réponse</button><span role="alert"></span></form>':''}</article>`).join('')||'<p>Aucune demande pour le moment.</p>';
+   list.querySelectorAll('form').forEach((f,i)=>{
+    const x=data[i];
+    f.elements.state.value=x.state==='done'?'done':'working';
+    f.onsubmit=async ev=>{
+     ev.preventDefault();const button=f.querySelector('button');if(button.disabled)return;button.disabled=true;
+     try{await rpc('reply',{id:x.id,version:x.updated_at,state:f.elements.state.value,body:f.elements.answer.value});await load()}
+     catch(err){f.querySelector('span').textContent=err.message;button.disabled=false}
+    };
+   });
+   for(const [delta,label] of [[-1,'Précédent'],[1,'Suivant']]){
+    if(delta<0?!page:data.length<=20)continue;
+    const b=document.createElement('button');b.textContent=label;b.onclick=()=>{page+=delta;load()};list.append(b);
+   }
+  }catch{list.textContent='Demandes indisponibles. Utilisez Actualiser pour réessayer.'}
+ }
+ if(form){
+  drafts(form,tenant,'support');
+  form.onsubmit=async ev=>{
+   ev.preventDefault();const button=form.querySelector('button'),status=form.querySelector('span');
+   if(button.disabled)return;
+   button.disabled=true;form.dataset.once||=crypto.randomUUID();form.storeDraft?.();
+   try{
+    await rpc('create',{key:form.dataset.once,topic:form.elements.topic.value,body:form.elements.body.value});
+    form.clearDraft?.();form.reset();status.textContent='Demande envoyée. Revenez ici pour lire la réponse.';
+    page=0;filter.value='';await load();
+   }catch(err){status.textContent=err.message}finally{button.disabled=false}
+  };
+ }
+ panel.ontoggle=()=>{if(panel.open)load()};
+ filter.onchange=()=>{page=0;load()};get('[data-reload-help]').onclick=load;
+ if(personal)panel.open=true;
+}

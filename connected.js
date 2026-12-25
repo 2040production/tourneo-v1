@@ -1,13 +1,19 @@
-import {tripPanel} from './trip.js?v=b86f3dc5249ac9a0';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=b86f3dc5249ac9a0';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=b86f3dc5249ac9a0';
-import * as db from './supabase-client.js?v=b86f3dc5249ac9a0';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=b86f3dc5249ac9a0';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=b86f3dc5249ac9a0';
+import {welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=ed2fe1597a6dfa9e';
+import {tripPanel} from './trip.js?v=ed2fe1597a6dfa9e';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=ed2fe1597a6dfa9e';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=ed2fe1597a6dfa9e';
+import * as db from './supabase-client.js?v=ed2fe1597a6dfa9e';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=ed2fe1597a6dfa9e';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=ed2fe1597a6dfa9e';
 const requests=new WeakMap();
-function submitOnce(control,p_tenant,p_action,p_data){
- if(!requests.has(control))requests.set(control,crypto.randomUUID());
- return db.rpc('platform_submit',{p_key:requests.get(control),p_tenant,p_action,p_data});
+async function submitOnce(control,p_tenant,p_action,p_data){
+ const form=control.form||control;
+ const key=form.dataset.once||requests.get(control)||crypto.randomUUID();
+ if(!form.storeDraft)requests.set(control,key);
+ if(form.storeDraft){form.dataset.once=key;form.storeDraft()}
+ const result=await db.rpc('platform_submit',{p_key:key,p_tenant,p_action,p_data});
+ form.clearDraft?.();requests.delete(control);
+ return result;
 }
 export function openInvite(host,notice){
  host.innerHTML='<div class="eyebrow">INVITATION</div><h1>Activer votre accès</h1><section class="panel"><form><label>Nouveau mot de passe<input type="password" minlength="8" required></label><button>Activer</button></form></section>';
@@ -15,6 +21,7 @@ export function openInvite(host,notice){
 }
 export async function openConnected(host,notice){
  clearInterval(openConnected.timer);
+ openConnected.unwatch?.();openConnected.unwatch=watchNetwork(host);
  if(location.hash.startsWith('#suivi=')){
   const token=location.hash.slice(7);
   history.replaceState(null,'',location.pathname);
@@ -33,6 +40,7 @@ export async function openConnected(host,notice){
   loginForm.insertAdjacentHTML('beforebegin','<p>Connectez-vous avec l’identifiant de votre invitation. Vérifiez le nom de l’entreprise avant de confirmer.</p>');
  }
  loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
+ welcome(host,loginForm,invitation);
  loginForm.onsubmit=async ev=>{
   ev.preventDefault();
   if(loginForm.dataset.busy)return;
@@ -55,7 +63,8 @@ export async function openConnected(host,notice){
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
   if(!operator&&!chosen){
    host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Ouvrez une boutique ou utilisez votre lien privé pour rejoindre une entreprise.</p><button>Se déconnecter</button></section>';
-   host.querySelector('button').onclick=()=>{db.logout();openConnected(host,notice);};
+   const leave=host.querySelector('button');leave.onclick=()=>{db.logout();openConnected(host,notice);};
+   support(host,null,false,'overview',leave);
    return;
   }
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
@@ -93,6 +102,10 @@ export async function openConnected(host,notice){
   host.querySelector('#spaces')?.addEventListener('change',ev=>void dashboard(tab,ev.target.value).catch(err=>notice(err.message)));
   host.querySelector('#logout').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
   const area=host.querySelector('#connected-area');
+  const assistance=document.createElement('div');
+  assistance.className='assist-tools';
+  area.before(assistance);
+  support(assistance,operator?null:chosen,operator,tab);
   if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
    if(tab==='overview'){ownerEconomics(area,tenants,(page,filter)=>dashboard(page,chosen,{filter}).catch(err=>notice(explain(err))));ownerHealth(area,tenants);ownerPushTest(area);return;}
@@ -288,6 +301,7 @@ export async function openConnected(host,notice){
    });
    if(driving||partial)return;
    const create=area.querySelector('#operation');
+   if(kind==='order')drafts(create,chosen,'order');
    if(kind==='tour'){
     const driverField=create.elements.namedItem('driver'),drivers=records.filter(r=>r.kind==='driver'&&r.status==='active');
     if(!ownerState.self&&drivers.length&&!myDriver)driverField.value=drivers[0].id;
@@ -360,6 +374,7 @@ export async function openConnected(host,notice){
    <label><span data-date-label>Date de la dépense</span><input type="date" name="date" min="1900-01-01" required></label>
    <small data-explanation>Déduite une seule fois à cette date.</small><p role="alert"></p><button>Enregistrer la charge</button></form></details></section>`;
    area.classList.add("v1-home");
+   startGuide(assistance,tenant,page=>dashboard(page,chosen,{add:page==='stock'}).catch(err=>notice(explain(err))));
    const actions=area.querySelector('[data-actions]'),sync=area.querySelector('[data-sync]'),stamp=area.querySelector('[data-stamp]');
    const go=async(page,status='',create=false)=>{
     try{
@@ -507,7 +522,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=b86f3dc5249ac9a0');
+   const {mountEditor}=await import('./visual-editor.js?v=ed2fe1597a6dfa9e');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -532,17 +547,19 @@ export async function openConnected(host,notice){
   area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+(staff?products:[]).map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix de vente par unité (€)<input name="price" type="number" min="0" step=".01" required></label><label>Prix d’achat par unité (€)<input name="cost" type="number" min="0" step=".01" inputmode="decimal" required></label><small>Indiquez zéro uniquement si le produit est gratuit.</small><button>Ajouter</button></form></section>'+
    '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500,"cost_cents":250}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
-  if(tab==='stock'&&!staff&&ownerState.add){
-   const first=area.querySelector('#addP input');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});
-  }
   if(tab==='stock'&&staff){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
    await selfPay(area,chosen,notice);return;
   }
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
+  if(tab==='stock'&&ownerState.add&&area.isConnected){
+   const first=area.querySelector('#addP input');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});
+  }
+  drafts(area.querySelector('#addP'),chosen,'product');
+  drafts(area.querySelector('#sellP'),chosen,'sale');
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);const b=ev.target.querySelector('button');if(b.disabled)return;b.disabled=true;
    try{if(Number(f.get('cost'))>Number(f.get('price'))&&!confirm('Le prix de vente est inférieur au prix d’achat. Continuer ?'))return;
-   const product=await db.rpc('platform_product_costed',{p_tenant:chosen,p_cost:Math.round(Number(f.get('cost'))*100),p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen,{product});notice('Produit ajouté.');}catch(err){notice(err.message);}finally{b.disabled=false}});
+   const product=await submitOnce(ev.target,chosen,'product',{p_cost:Math.round(Number(f.get('cost'))*100),p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen,{product});notice('Produit ajouté.');}catch(err){notice(err.message);}finally{b.disabled=false}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{
    ev.preventDefault();const form=ev.target,f=new FormData(form),btn=form.querySelector('button');
    if(btn.disabled)return;

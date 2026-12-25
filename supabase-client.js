@@ -24,6 +24,8 @@ async function request(path,body,authenticated=true){
   bytes=buffer.byteLength;
   data=JSON.parse(new TextDecoder().decode(buffer));
   ok=r.ok;
+ }catch{
+  throw Error(body===undefined?'Connexion interrompue. Réessayez après reconnexion.':'Réponse non reçue. Vérifiez la liste avant de renvoyer.');
  }finally{
   if(account&&account===session&&authenticated&&path.startsWith('/rest/v1/')){
    samples.push({ms:performance.now()-begin,ok,bytes});
@@ -91,7 +93,11 @@ export async function authenticate(form,signup,status){
  session=await request('/auth/v1/token?grant_type=password',credentials,false);
  return true;
 }
-export function logout(){resetMetrics();session=null;}
+export const actor=()=>session?.user?.id;
+export function logout(){
+ try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tourneo:draft:'+actor()+':'))sessionStorage.removeItem(key)}catch{}
+ resetMetrics();session=null;
+}
 export const rpc=(name,args)=>request('/rest/v1/rpc/'+name,args);
 export const invite=body=>request('/functions/v1/invite-tenant-admin',body);
 export const isOperator=()=>rpc('platform_is_operator',{});
