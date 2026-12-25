@@ -469,3 +469,11 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .drive-list button{text-align:left}
 .drive-total strong{font-size:18px}
 .drive-panel [hidden]{display:none!important}
+
+.stock-media{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:1rem;margin:1rem 0;border:1px solid #8199b94d;border-radius:16px}
+.stock-media input,.stock-media button{width:100%;min-width:0;min-height:44px}
+.stock-media [hidden],.stock-media :empty:is(p,.media-preview){display:none}
+.stock-media p{margin:0;overflow-wrap:anywhere}
+.media-preview>*{display:block;width:100%;max-height:240px;object-fit:contain;background:#08121f;border-radius:12px}
+.shop-products.list article:has(video.product-image){flex-wrap:wrap}
+.shop-products.list video.product-image{width:100%;height:auto;max-height:240px;object-fit:contain}

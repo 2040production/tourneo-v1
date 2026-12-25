@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=9d43579c7371e0a6';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=9d43579c7371e0a6';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=9d43579c7371e0a6';
-import * as db from './supabase-client.js?v=9d43579c7371e0a6';
-import {ownerArea,planLabel} from './owner-ui.js?v=9d43579c7371e0a6';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9d43579c7371e0a6';
+import {tripPanel} from './trip.js?v=648d3c550f61d8f1';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=648d3c550f61d8f1';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=648d3c550f61d8f1';
+import * as db from './supabase-client.js?v=648d3c550f61d8f1';
+import {ownerArea,planLabel} from './owner-ui.js?v=648d3c550f61d8f1';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=648d3c550f61d8f1';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -410,13 +410,13 @@ export async function openConnected(host,notice){
    };
    await load();return;
   }
-  const products=await db.listProducts(chosen);
+  const products=(await db.listProducts(chosen)).map(db.withMedia);
   if(tab==='design'){
    if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=9d43579c7371e0a6');
+   const {mountEditor}=await import('./visual-editor.js?v=648d3c550f61d8f1');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -687,6 +687,11 @@ async function stockPanel(area,tenant,products,reload,notice){
   <small>Réservé ${fmt(heldStock.reserved)} · Disponible ${fmt(heldStock.available)}</small><small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
   <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
   <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
+<section class="stock-media"><strong>Photo ou vidéo</strong>
+  <div class="media-preview"></div>
+  <label>Choisir un fichier<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
+  <small>JPG, PNG, WebP, MP4 ou WebM · 10 Mo maximum. Fichier public par lien, même si la boutique est fermée. Prioritaire sur l’image du thème.</small>
+  <p role="status"></p><button type="button" disabled>Enregistrer le visuel</button><button type="button" class="secondary" hidden>Retirer le fichier</button></section>
   <button type="button" class="secondary" data-availability>${p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé'}</button><p role="status" data-availability-state></p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
   <label>Prix d’achat par unité (€)<input required type="number" step=".01" min="0" name="cost" placeholder="Inconnu" value="${p.cost_cents==null?'':p.cost_cents/100}"></label>
@@ -714,6 +719,7 @@ async function stockPanel(area,tenant,products,reload,notice){
  list.querySelectorAll('[data-stock]').forEach((el,i)=>{
   const p=entries[i].p,base={p_tenant:tenant,p_product:p.id};
   const action=(p_action,args={})=>db.rpc('platform_inventory',{...base,p_action,...args});
+  productMedia(el,p,base);
   const toggle=el.querySelector('[data-availability]');
   toggle.onclick=async()=>{
    if(!confirm(toggle.textContent+' — '+p.name+' ? Le stock physique reste inchangé.'))return;
@@ -1332,6 +1338,7 @@ async function publicStore(host,slug,notice){
  const shop=await db.rpc('platform_store',{p_slug:slug});
  if(!shop){host.textContent='Cette boutique est indisponible.';return;}
  document.title=shop.settings?.brandName||shop.name;
+ shop.products.forEach(db.withMedia);
  host.innerHTML=storefront(shop.name,shop.products,shop.settings,shop.sections);
  wireStorefront(host);
  const customer=customerArea(host,slug,notice);
@@ -1940,4 +1947,61 @@ function drivingView(area,tour,records,state,payment,go,tenant){
  }).catch(()=>{});
  area.closest('.v1-admin').classList.add('driving');
  const title=area.closest('.v1-admin').querySelector('h1');title.textContent='Mode conduite';title.focus();title.scrollIntoView({block:'start'});
+}
+
+function productMedia(el,p,base){
+ const box=el.querySelector('.stock-media'),input=box.querySelector('input'),preview=box.querySelector('.media-preview'),status=box.querySelector('[role=status]');
+ const [save,remove]=box.querySelectorAll('button');
+ const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'};
+ let sequence=0;
+ function show(src,video,temporary=false){
+  preview.replaceChildren();
+  if(!src)return;
+  const node=document.createElement(video?'video':'img');
+  if(video){node.controls=true;node.playsInline=true;node.preload='metadata';node.setAttribute('aria-label',p.name)}
+  else node.alt=p.name;
+  if(temporary){
+   const version=sequence;
+   const finish=ok=>{
+    if(version!==sequence)return;
+    save.disabled=!ok;
+    status.textContent=ok?'Aperçu prêt. Enregistrez pour publier.':'Fichier illisible. Essayez un autre format.';
+    if(!ok){input.value='';current()}
+   };
+   node[video?'onloadedmetadata':'onload']=()=>finish(true);
+   node.onerror=()=>finish(false);
+  }
+  node.src=src;preview.append(node);
+ }
+ function current(){
+  save.disabled=true;remove.hidden=!p.media_path;
+  show(p.mediaUrl,/\.(mp4|webm)$/.test(p.media_path));
+ }
+ current();
+ input.onchange=()=>{
+  const file=input.files[0],version=++sequence;
+  current();status.textContent='';
+  if(!file)return;
+  if(!types[file.type]||!file.size||file.size>10485760){
+   input.value='';status.textContent='Choisissez un fichier valide de 10 Mo maximum.';return;
+  }
+  status.textContent='Vérification en cours…';
+  const reader=new FileReader();
+  reader.onload=()=>{if(version===sequence)show(reader.result,file.type.startsWith('video/'),true)};
+  reader.onerror=()=>{if(version===sequence)status.textContent='Lecture impossible.'};
+  reader.readAsDataURL(file);
+ };
+ async function change(file){
+  if(!file&&!confirm('Retirer le fichier de '+p.name+' ? Le lien image du thème, si renseigné, redeviendra visible.'))return;
+  sequence++;input.disabled=save.disabled=remove.disabled=true;
+  status.textContent='Enregistrement en cours…';
+  try{
+   const result=await db.saveMedia(base,p.media_path??null,file,types[file?.type]);
+   p.media_path=result.path;db.withMedia(p);
+   status.textContent=(file?'Visuel enregistré.':'Fichier retiré.')+result.warning;
+  }catch(err){status.textContent=err.status?err.message:'Enregistrement non confirmé. Actualisez avant de réessayer.'}
+  finally{input.value='';input.disabled=remove.disabled=false;current()}
+ }
+ save.onclick=()=>{if(input.files[0])change(input.files[0])};
+ remove.onclick=()=>change(null);
 }

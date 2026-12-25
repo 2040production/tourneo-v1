@@ -120,3 +120,26 @@ export async function ownRole(id){
 }
 
 export const liveOrders=id=>request('/rest/v1/platform_operations?select=id,name,status,tour_id,approved_at,handoff_at,held_at&tenant_id=eq.'+encodeURIComponent(id)+'&kind=eq.order&status=in.(active,assigned,in_delivery)&order=created_at.desc');
+
+const productBucket='/storage/v1/object/tourneo-products';
+export function withMedia(p){
+ p.mediaUrl=p.media_path?config.url+'/storage/v1/object/public/tourneo-products/'+p.media_path:null;
+ return p;
+}
+async function mediaRequest(method,path,body,type){
+ const r=await fetch(config.url+productBucket+path,{method,headers:{apikey:config.key,Authorization:'Bearer '+session.access_token,'Content-Type':type},body,signal:AbortSignal.timeout(90000)});
+ if(!r.ok)throw Error('Transfert impossible. Vérifiez votre connexion et votre session.');
+}
+export async function saveMedia(base,previous,file,ext){
+ const path=file?[base.p_tenant,base.p_product,crypto.randomUUID()+'.'+ext].join('/'):null;
+ const remove=key=>mediaRequest('DELETE','',JSON.stringify({prefixes:[key]}),'application/json');
+ if(path)await mediaRequest('POST','/'+path,await file.arrayBuffer(),file.type);
+ try{await rpc('platform_product_media',{...base,p_path:path,p_previous:previous});}
+ catch(err){
+  if(path&&err.status===400)await remove(path).catch(()=>{});
+  throw err;
+ }
+ let warning='';
+ if(previous)try{await remove(previous)}catch{warning=' Ancien fichier à supprimer du stockage.'}
+ return {path,warning};
+}
