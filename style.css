@@ -684,3 +684,98 @@ dialog.floral{box-sizing:border-box;padding:0;width:min(600px,96vw);max-width:96
 .monthly61 output{display:block;margin-top:.7rem}
 .monthly61 article{min-width:0;overflow-wrap:anywhere}
 .v1-admin .work-links button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+
+body:has(.landing64) :is(.topbar,.sidebar){display:none}
+body:has(.landing64) .shell{display:block;max-width:1220px}
+body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
+.launch.landing64{background:none;border:none;padding:0;margin:0;display:block;max-width:none}
+.landing64 header,.map64 figcaption,.stop64{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.landing64 header{padding:18px 0;border-bottom:1px solid #ffffff20}
+.landing64 header button{width:auto;padding:10px 16px}
+.intro64{display:grid;grid-template-columns:1.04fr 1fr;gap:5%;align-items:center;padding:clamp(36px,6vw,84px) 0}
+.landing64 .pitch64 h1{font-size:clamp(40px,5.25vw,70px);letter-spacing:-.055em;line-height:1.05;margin:18px 0;font-weight:780}
+.pitch64 em{font-style:normal;color:#74e9cf}
+.landing64 .pitch64 p{font-size:clamp(16px,1.45vw,19px);color:#c6d3e6;line-height:1.55;max-width:47ch;margin:0}
+.landing64 :is(.tag64,article small,figure small){letter-spacing:.11em;font-size:11px;font-weight:750;color:#b9aeff}
+.cta64{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 10px}
+.landing64 .cta64 button{min-height:50px;width:auto;padding:12px 16px;font-weight:700}
+.landing64 .cta64 [data-demo]{color:#05281f;background:#74e9cf;border:none}
+.map64{margin:0;overflow:hidden;border:1px solid #476081;border-radius:26px;background:linear-gradient(115deg,#203456,#122137);box-shadow:0 24px 80px #02081780,0 0 90px #6752f31a}
+.map64 svg{display:block;width:100%;height:auto}
+.map64 figcaption,.stop64{padding:clamp(14px,2vw,24px)}
+.landing64 .map64 h2,.landing64 .steps64 h2{font-size:clamp(18px,1.6vw,22px);margin:4px 0 0;line-height:1.25}
+.map64 figcaption b{font-size:12px;background:#1a4148;color:#8ef6db;padding:6px 10px;border-radius:40px}
+.stop64 strong{display:block}.stop64 b{white-space:nowrap;color:#83efd7}
+.steps64{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.landing64 .steps64 article{padding:22px;border:1px solid #324763;background:#111f33;border-radius:18px}
+.landing64 .steps64 p,.landing64 .help64{font-size:15px;margin:10px 0 0;line-height:1.55;color:#b9c9df}
+.landing64 [data-offers]{margin:24px 0 16px;padding:12px 18px;border:1px solid #334967;border-radius:16px}
+.landing64 [data-offers] summary{line-height:44px;font-weight:700}
+.auth64{max-width:490px;margin:auto;padding:5vh 0}
+.auth64 .eyebrow{margin-top:32px}
+.auth64 input{font-size:16px}
+:is(.auth64,.landing64) :focus-visible{outline:3px solid #89eed9;outline-offset:3px}
+@media(max-width:850px){
+.intro64{grid-template-columns:1fr;gap:30px}
+.map64{width:100%;max-width:540px;justify-self:center}
+.steps64{grid-template-columns:1fr}
+.landing64 .cta64 button{flex:1 1 190px}
+}
+@media(max-width:480px){
+.landing64 .brand{gap:7px;letter-spacing:1px;font-size:13px}
+.landing64 .brand b{width:34px;height:34px}
+.landing64 header button{padding:8px 10px;font-size:14px}
+.landing64 .pitch64 h1{font-size:clamp(34px,10.4vw,48px)}
+.landing64 .tag64,.landing64 figure small{font-size:10px}
+.landing64 .cta64 button{width:100%}
+.landing64 .cta64 .secondary{min-height:46px}
+.landing64 .pitch64>small{display:block;text-align:center}
+}
+
+.landing64 .intro64{padding:clamp(28px,4vw,55px) 0}
+.landing64 .pitch64 h1{font-size:clamp(34px,4.55vw,61px)}
+.pitch64 p+p{margin-top:12px!important}
+.landing64 .intro64 .steps64{grid-template-columns:1fr;gap:12px}
+.landing64 .intro64 article{padding:16px 20px;margin:0;border-left:3px solid #78e5cd}
+.landing64 .intro64 article small{color:#86ecd5}
+.landing64 .intro64 article p{margin-top:6px;color:#c7d6e8}
+.preview66{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5%;padding:32px 0;border-top:1px solid #344964}
+.landing64 .preview66 h2{font-size:clamp(24px,3vw,36px);line-height:1.15;margin:10px 0}
+.landing64 .preview66 p{margin:12px 0 20px;color:#c7d6e8}
+.preview66 .map64{max-width:460px}
+@media(max-width:850px){
+.landing64 .pitch64 h1{font-size:clamp(32px,10vw,50px)}
+.landing64 .intro64{gap:20px}
+.landing64 .cta64{margin-top:18px}
+.preview66{grid-template-columns:1fr;gap:22px}
+.preview66>div{grid-row:1}
+}
+
+@media(max-width:850px){
+.landing64 header{padding:10px 0}
+.landing64 .intro64{gap:18px;padding:20px 0 16px}
+.landing64 .pitch64 h1{margin:8px 0 12px}
+.landing64 .pitch64 p:first-of-type,.landing64 .pitch64>small,.preview66>div :is(.tag64,h2,p),.preview66 .stop64{display:none}
+.landing64 .pitch64 p+p{margin:0!important;line-height:1.45}
+.landing64 .cta64{display:grid;grid-template-columns:1fr 1.18fr;gap:8px;margin:16px 0 0}
+.landing64 .cta64 button{font-size:14px;min-height:48px;line-height:1.2;padding:7px 5px}
+.landing64 .intro64 .steps64{gap:0;border-radius:18px;background:#111f33;border:1px solid #354d68;padding:5px}
+.benefits67{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:3px;background:#091628;padding:3px;border-radius:13px}
+.landing64 .benefits67 button{width:100%;padding:6px 2px;min-width:0;min-height:44px;background:transparent;color:#c5d5ea;font-size:14px;box-shadow:none;border:1px solid transparent;border-radius:10px;overflow-wrap:anywhere}
+.landing64 .benefits67 [aria-pressed=true]{color:#8bf4dd;background:#183c46;border-color:#427e82}
+.landing64 .intro64 .steps64 article{padding:14px 10px 12px;border:0;background:transparent}
+.landing64 .steps64 article h2{max-width:none;line-height:1.22}
+.landing64 .steps64 article p{line-height:1.4}
+.landing64 .preview66{position:relative;display:block;padding:0;border:0}
+.landing64 .preview66 figure{margin:auto;max-width:none;border-radius:18px}
+.preview66 .map64 svg{height:135px;background:#14273f}
+.preview66 .map64 figcaption{padding:10px 14px}
+.landing64 .preview66>div{position:absolute;inset:auto 0 8px;display:flex;justify-content:center}
+.landing64 .preview66 [data-try]{background:#102039ef;box-shadow:0 3px 16px #08152988;min-height:44px}
+.landing64 [data-offers]{margin-top:16px}
+}
+@media(max-width:850px){
+.landing64 .preview66 .map64 h2{font-size:18px;margin:2px 0 0}
+.preview66 figcaption b{white-space:nowrap}
+.landing64 .benefits67 button{transition:none}
+}
