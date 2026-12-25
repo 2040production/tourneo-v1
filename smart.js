@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=97562bdf1a98b233';
-import {escapeHtml as e,euros} from './experience.js?v=97562bdf1a98b233';
+import * as db from './supabase-client.js?v=327bc6ca8767f007';
+import {escapeHtml as e,euros} from './experience.js?v=327bc6ca8767f007';
 
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:3});
 export function forecast(area,tenant){

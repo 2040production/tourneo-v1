@@ -616,3 +616,18 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .portfolio53 [data-state=late]{font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ec856a}
 .portfolio53 [role=status]{scroll-margin-block:96px}
 @media(max-width:540px){.network-search label{grid-column:1/-1}.network-search button{padding-inline:4px}.network-stats div{padding:9px}}
+
+.visit-launch{min-height:44px;font-size:14px}
+dialog.visit55[open]{display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;background:transparent;overflow:hidden;margin:0;color:#f6f9ff}
+.visit55::backdrop{background:transparent}
+.visit-ring{position:absolute;border:2px solid #85e3ff;box-shadow:0 0 0 200vmax #03091dc7,0 0 18px #65d9ff77;border-radius:14px;box-sizing:border-box;pointer-events:none}
+.visit-card{position:absolute;left:50%;transform:translateX(-50%);width:min(420px,94%);box-sizing:border-box;border:1px solid #5b7aaa;border-radius:20px;padding:clamp(14px,4vw,24px);background:linear-gradient(145deg,#1d3556,#10192f);overflow:auto;overscroll-behavior:contain;box-shadow:0 15px 44px #0007}
+.visit-card small{color:#afe4ff;font-weight:700}
+.visit-card progress{display:block;width:100%;height:7px;accent-color:#79dafa;margin:10px 0 16px}
+.visit-card h2{color:white;font-size:1.26rem;margin:0;outline:none}
+.visit-card p{color:#d7e5ff;font-size:1rem;line-height:1.45;margin:10px 0 18px}
+.visit-card>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.visit-card button{min-height:46px;font-size:14px;white-space:normal;padding:7px;margin:0}
+.visit-card button[hidden]{display:none}
+.visit-card button:focus-visible{outline:3px solid #8ce2ff}
+.visit-card [data-end],.visit-card [data-skip]{background:transparent;border-color:transparent;color:#c5dafa}

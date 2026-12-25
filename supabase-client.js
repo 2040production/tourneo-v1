@@ -186,3 +186,5 @@ export const orderContext=id=>pagesById('/rest/v1/platform_operations?select=id,
 export const assignment=async(id,order)=>(await request('/rest/v1/platform_operations?select=tour_id&tenant_id=eq.'+encodeURIComponent(id)+'&id=eq.'+encodeURIComponent(order)+'&kind=eq.order'))[0];
 
 export const tenantStatus=id=>request('/rest/v1/platform_tenants?select=id,status&id=eq.'+encodeURIComponent(id)+'&limit=1');
+
+export const visitUser=()=>session?.user?.id;

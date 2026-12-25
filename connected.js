@@ -1,11 +1,11 @@
-import {portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=97562bdf1a98b233';
-import {routing,forecast} from './smart.js?v=97562bdf1a98b233';
-import {tripPanel} from './trip.js?v=97562bdf1a98b233';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=97562bdf1a98b233';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=97562bdf1a98b233';
-import * as db from './supabase-client.js?v=97562bdf1a98b233';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=97562bdf1a98b233';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=97562bdf1a98b233';
+import {tour as guidedVisit,portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=327bc6ca8767f007';
+import {routing,forecast} from './smart.js?v=327bc6ca8767f007';
+import {tripPanel} from './trip.js?v=327bc6ca8767f007';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=327bc6ca8767f007';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=327bc6ca8767f007';
+import * as db from './supabase-client.js?v=327bc6ca8767f007';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=327bc6ca8767f007';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=327bc6ca8767f007';
 const requests=new WeakMap();
 async function submitOnce(control,p_tenant,p_action,p_data){
  const form=control.form||control;
@@ -131,6 +131,8 @@ export async function openConnected(host,notice){
   }
   if(!tenant){area.textContent='Aucun espace actif.';return;}
   host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(String(tenant.next_due||'').slice(0,10).split('-').reverse().join('/')||'À définir')+'</p>');
+  if(admin)guidedVisit(host,assistance,tenant,'admin',tab==='overview');
+  if(staff&&tab!=='stock')guidedVisit(host,assistance,tenant,'staff',false);
   if(tab==='debtors'&&!staff)return debtorPanel(area,chosen,notice);
   if(tab==='team')return teamPanel(area,chosen,notice);
   if(tab==='inbox')return inbox(area,chosen,notice);
@@ -546,7 +548,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=97562bdf1a98b233');
+   const {mountEditor}=await import('./visual-editor.js?v=327bc6ca8767f007');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -573,7 +575,8 @@ export async function openConnected(host,notice){
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
   if(tab==='stock'&&staff){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
-   await selfPay(area,chosen,notice);return;
+   await selfPay(area,chosen,notice);
+   guidedVisit(host,assistance,tenant,area.querySelector('.core-account')?'driver':'staff',true);return;
   }
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
   if(tab==='stock'&&tenant.plan_code==='premium')forecast(area,chosen);

@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=97562bdf1a98b233';
-import {escapeHtml as e,euros} from './experience.js?v=97562bdf1a98b233';
+import * as db from './supabase-client.js?v=327bc6ca8767f007';
+import {escapeHtml as e,euros} from './experience.js?v=327bc6ca8767f007';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -247,4 +247,75 @@ export function portfolio(anchor){
   msg.tabIndex=-1;msg.focus();
  };
  panel.ontoggle=()=>{if(panel.open)render('list',page,query,filter)};
+}
+
+const dismissed=new Set();
+export function tour(host,tools,tenant,role,auto){
+ const key=['visit1',db.visitUser(),tenant.id,role].join('.');
+ const replay=document.createElement('button');
+ replay.className='secondary visit-launch';replay.type='button';replay.textContent='Visite guidée';
+ tools.append(replay);
+ replay.onclick=()=>{
+  if(!replay.isConnected||host.querySelector('.visit55'))return;
+  const more=host.querySelector('#more-button'),initial=more?.getAttribute('aria-expanded')==='true';
+  const steps=(role==='admin'?[
+   ['overview','Votre tableau de bord','Repérez les commandes à traiter et consultez vos indicateurs. Le guide Premiers pas suit votre configuration.'],
+   ['stock','Préparez vos produits','Dans Plus → Stock, ajoutez un produit, son prix de vente, son coût et la quantité disponible.'],
+   ...(tenant.shop_enabled?[['design','Votre boutique','Dans Plus → Ma boutique, personnalisez la page puis publiez-la avant de partager son lien.']]:[]),
+   ['orders','Gérez les commandes','Vérifiez les produits et les coordonnées avant de valider. Les filtres séparent les commandes à traiter des livraisons terminées.'],
+   ['tours','Organisez les livraisons','Préparez une tournée et affectez les commandes. Vous pouvez aussi choisir de livrer vous-même.'],
+   ['debtors','Suivez les collaborateurs','Dans Plus → Collaborateurs, créez une fiche ou ouvrez un nom pour consulter le solde et les règlements. Les accès de l’équipe se gèrent séparément.']
+  ]:[
+   ['stock','Consultez le stock','Retrouvez les produits, leurs unités et les quantités affichées pour votre entreprise.'],
+   ...(role==='driver'?[['.core-account h2','Votre rémunération','Sous le stock, retrouvez votre rémunération personnelle et le solde restant.']]:[]),
+   ['sales','Enregistrez une vente','Choisissez le produit et vérifiez la quantité avant de valider. Cette visite ne crée aucune vente.']
+  ]).concat([['.support > summary','Besoin d’aide ?','Ouvrez cette rubrique pour consulter les réponses ou contacter le support. Le bouton Visite guidée permet de recommencer.']])
+   .map(([id,title,body])=>[host.querySelector(id.startsWith('.')?id:'[data-tab="'+id+'"]'),title,body]).filter(x=>x[0]);
+  if(!steps.length)return;
+  const dlg=document.createElement('dialog');
+  dlg.className='visit55';dlg.setAttribute('aria-labelledby','visit-title');
+  dlg.innerHTML=`<div class="visit-ring"></div><div class="visit-card"><small></small><progress aria-label="Progression"></progress><h2 tabindex="-1" id="visit-title" aria-describedby="visit-copy"></h2><p id="visit-copy"></p><div><button class="secondary" data-back>Retour</button><button data-next>Suivant</button><button class="secondary" data-skip>Passer l’étape</button><button class="secondary" data-end>Quitter la visite</button></div></div>`;
+  host.append(dlg);
+  const el=s=>dlg.querySelector(s),card=el('.visit-card'),ring=el('.visit-ring'),start=window.scrollY;
+  let i=0;
+  function menu(open){if(more&&(more.getAttribute('aria-expanded')==='true')!==open)more.click()}
+  function finish(){
+   dismissed.add(key);try{localStorage.setItem(key,'1')}catch{}
+   dlg.close();dlg.remove();menu(initial);
+   window.scrollTo({top:start,behavior:'instant'});replay.focus({preventScroll:true});
+  }
+  function position(){
+   if(!dlg.isConnected)return;
+   const node=steps[i][0];
+   const w=dlg.clientWidth,h=dlg.clientHeight;
+   const a=node.getBoundingClientRect();
+   const top=a.top+a.height/2<h/2;
+   card.style.top=top?'auto':'10px';card.style.bottom=top?'10px':'auto';
+   card.style.maxHeight=Math.max(100,h-a.height-38)+'px';
+   const rect=card.getBoundingClientRect();
+   if(a.top<8||a.bottom>h-8||(top?a.bottom>rect.top-10:a.top<rect.bottom+10)){
+    window.scrollBy({top:top?a.bottom-rect.top+16:a.top-rect.bottom-16,behavior:'instant'});
+   }
+   const b=node.getBoundingClientRect();
+   Object.assign(ring.style,{top:b.top-4+'px',left:Math.max(3,b.left-4)+'px',width:Math.min(w-6,b.width+8)+'px',height:b.height+8+'px'});
+  }
+  function show(n){
+   if(n>=steps.length)return finish();
+   i=n;const [node,title,body]=steps[i],last=i===steps.length-1;
+   menu(!!node.closest('#more-pages'));
+   el('small').textContent=(role==='admin'?'Administration':role==='driver'?'Livreur':'Équipe')+' · '+(i+1)+' / '+steps.length;
+   el('progress').max=steps.length;el('progress').value=i+1;
+   el('h2').textContent=title;el('p').textContent=body;
+   el('[data-back]').disabled=!i;el('[data-skip]').hidden=last;
+   el('[data-next]').textContent=last?'Terminer':'Suivant';
+   card.scrollTop=0;el('h2').focus({preventScroll:true});position();
+  }
+  el('[data-back]').onclick=()=>show(i-1);el('[data-next]').onclick=el('[data-skip]').onclick=()=>show(i+1);
+  el('[data-end]').onclick=finish;dlg.oncancel=ev=>{ev.preventDefault();finish()};
+  dlg.showModal();show(0);
+  const observer=new ResizeObserver(()=>{if(!dlg.isConnected)observer.disconnect();else position()});
+  observer.observe(dlg);observer.observe(card);
+ };
+ let seen=dismissed.has(key);try{seen||=!!localStorage.getItem(key)}catch{}
+ if(auto&&!seen)replay.click();
 }
