@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=9745d7d92eecb151';
-import {escapeHtml as e,euros} from './experience.js?v=9745d7d92eecb151';
+import * as db from './supabase-client.js?v=97562bdf1a98b233';
+import {escapeHtml as e,euros} from './experience.js?v=97562bdf1a98b233';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -196,31 +196,55 @@ export function support(host,tenant,owner,tab,anchor){
 export function portfolio(anchor){
  const panel=document.createElement('details');
  panel.className='portfolio53';
- panel.innerHTML='<summary>Parrainage · Mes entreprises apportées</summary><p>Le parrainage ne génère encore aucune rémunération.</p><div></div><p role="status"></p>';
+ panel.innerHTML=`<summary>Parrainage · Mes entreprises apportées</summary>
+ <p>Les mensualités sont confirmées manuellement. Aucune rémunération pour le moment.</p>
+ <div data-account></div>
+ <div class="network-stats"></div>
+ <form class="network-search" hidden>
+ <label>Entreprise<input type="search" maxlength="100" placeholder="Rechercher par nom"></label>
+ <label>Échéance<select><option value="">Toutes</option><option value="late">Dépassée</option><option value="today">Aujourd’hui</option><option value="future">À venir</option><option value="free">Sans mensualité</option></select></label>
+ <button>Rechercher</button><button type="reset" class="secondary">Réinitialiser</button>
+ </form><p role="status"></p><div data-results></div>`;
  anchor.before(panel);
- const box=panel.querySelector('div'),msg=panel.querySelector('[role=status]');
- let busy=false,page=0;
- async function render(action='list',token=null,n=0){
+ const get=s=>panel.querySelector(s),box=get('[data-account]'),msg=get('[role=status]'),form=get('form'),results=get('[data-results]');
+ const states={late:'Échéance dépassée',today:'Échéance aujourd’hui',future:'Échéance à venir',free:'Sans mensualité'};
+ let busy=false,page=0,code=null,query='',filter='';
+ async function render(action='list',n=0,q='',f=''){
   if(busy)return;
   busy=true;msg.textContent='Chargement…';
+  panel.setAttribute('aria-busy','true');
   try{
-   const {code,items,pending}=await db.rpc('platform_portfolio',{p_action:action,p_code:token,p_page:n});
-   page=n;
+   if(action!=='list')await db.rpc('platform_portfolio',{p_action:action,p_code:code,p_page:0});
+   const data=await db.rpc('platform_network',{p_query:q,p_filter:f,p_page:n});
+   if(!panel.isConnected)return;
+   const {items,pending,opened,waiting,more}=data;
+   page=n;query=q;filter=f;code=data.code;
    const link=location.origin+location.pathname+'#apport='+code;
    box.innerHTML=(pending?'<p>Invitation acceptée pour votre première entreprise.</p><button data-a="cancel">Retirer mon accord</button>':'')+
-    (code?'<label>Mon lien<input readonly value="'+e(link)+'"></label><button data-a="copy">Copier le lien</button><button class="secondary" data-a="revoke">Révoquer le lien</button>':'<button data-a="create">Créer mon lien</button>')+
-    '<h3>Entreprises ouvertes</h3>'+(items.slice(0,20).map(i=>'<article><strong>'+e(i.name)+'</strong><p>'+e(i.state)+'</p><small>'+(i.last_paid?'Dernière période confirmée · '+e(i.last_paid.split('-').reverse().join('/')):'Aucun paiement confirmé')+'</small></article>').join('')||'<p>Aucune entreprise sur cette page.</p>')+
-    (page?'<button data-a="prev">Précédent</button>':'')+(items.length>20?'<button data-a="next">Suivant</button>':'');
-   msg.textContent=action==='list'?'':'Mise à jour enregistrée.';
+    (code?'<label>Mon lien<input readonly value="'+e(link)+'"></label><button data-a="copy">Copier le lien</button>'+(navigator.share?'<button data-a="share">Partager</button>':'')+'<button class="secondary" data-a="revoke">Révoquer le lien</button>':'<button data-a="create">Créer mon lien</button>');
+   get('.network-stats').innerHTML='<div><strong>'+Number(opened)+'</strong> Entreprises ouvertes</div><div><strong>'+Number(waiting)+'</strong> Invitations acceptées en attente d’ouverture</div>';
+   form.hidden=!opened;
+   results.innerHTML=items.map(i=>'<article><strong>'+e(i.name)+'</strong><p data-state="'+e(i.state)+'">'+e(states[i.state])+'</p><small>'+(i.last_paid?'Dernière période confirmée · '+e(i.last_paid.split('-').reverse().join('/')):'Aucun paiement confirmé')+'</small></article>').join('')+
+    (page?'<button data-a="prev">Précédent</button>':'')+(more?'<button data-a="next">Suivant</button>':'');
+   msg.textContent=items.length?'Page '+(page+1)+' · '+items.length+' résultat(s)':opened?'Aucun résultat sur cette page.':'Partagez votre lien avec un futur commerçant.';
    box.onclick=async ev=>{
     const a=ev.target.dataset.a;if(!a||busy)return;
-    if(a==='copy'){
-     try{await navigator.clipboard.writeText(link);msg.textContent='Lien copié.'}
-     catch{box.querySelector('input').select();msg.textContent='Sélectionnez Copier.'}
-    }else if(a==='next'||a==='prev')render('list',null,page+(a==='next'?1:-1));
-    else if(a!=='revoke'||confirm('Désactiver ce lien ? Les parrainages déjà acceptés seront conservés.'))render(a,code);
+    if(a==='copy'||a==='share'){
+     try{
+      if(a==='share')await navigator.share({title:'TOURNEO',url:link});
+      else{await navigator.clipboard.writeText(link);msg.textContent='Lien copié.'}
+     }catch(err){if(err.name!=='AbortError'){box.querySelector('input').select();msg.textContent='Sélectionnez Copier.'}}
+    }else if(a!=='revoke'||confirm('Désactiver ce lien ? Les parrainages déjà acceptés seront conservés.'))render(a,page,query,filter);
    };
-  }catch{msg.textContent='Impossible de charger le portefeuille. Fermez puis rouvrez pour réessayer.'}finally{busy=false}
+  }catch{msg.textContent='Actualisation impossible. Rouvrez le portefeuille pour vérifier son état.'}
+  finally{busy=false;panel.removeAttribute('aria-busy')}
  }
- panel.ontoggle=()=>{if(panel.open)render()};
+ form.onsubmit=ev=>{ev.preventDefault();render('list',0,form.querySelector('input').value.trim(),form.querySelector('select').value)};
+ form.onreset=()=>render();
+ results.onclick=async ev=>{
+  if(!['prev','next'].includes(ev.target.dataset.a)||busy)return;
+  await render('list',page+(ev.target.dataset.a==='next'?1:-1),query,filter);
+  msg.tabIndex=-1;msg.focus();
+ };
+ panel.ontoggle=()=>{if(panel.open)render('list',page,query,filter)};
 }
