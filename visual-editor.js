@@ -1,4 +1,4 @@
-import {normalizeSections,sectionTypes,escapeHtml as e,icon,storefront} from './experience.js?v=62b83b947245993f';
+import {normalizeSections,sectionTypes,escapeHtml as e,icon,storefront} from './experience.js?v=0bcc7ae36b70e64d';
 
 export function mountEditor(root,{name,products,settings,sections,onSave}){
  let draft=normalizeSections(sections),selected=draft[0]?.id,mode='desktop',dirty=false,busy=false;

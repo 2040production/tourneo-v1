@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=62b83b947245993f';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=62b83b947245993f';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=62b83b947245993f';
-import * as db from './supabase-client.js?v=62b83b947245993f';
-import {ownerArea,planLabel} from './owner-ui.js?v=62b83b947245993f';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=62b83b947245993f';
+import {tripPanel} from './trip.js?v=0bcc7ae36b70e64d';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=0bcc7ae36b70e64d';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=0bcc7ae36b70e64d';
+import * as db from './supabase-client.js?v=0bcc7ae36b70e64d';
+import {ownerArea,planLabel} from './owner-ui.js?v=0bcc7ae36b70e64d';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=0bcc7ae36b70e64d';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -416,7 +416,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=62b83b947245993f');
+   const {mountEditor}=await import('./visual-editor.js?v=0bcc7ae36b70e64d');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -687,10 +687,10 @@ async function stockPanel(area,tenant,products,reload,notice){
   <small>Réservé ${fmt(heldStock.reserved)} · Disponible ${fmt(heldStock.available)}</small><small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
   <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
   <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
-<section class="stock-media"><strong>Photo ou vidéo</strong>
+<section class="stock-media"><strong data-media-heading>Photo du produit</strong>
   <div class="media-preview"></div>
-  <label>Choisir un fichier<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
-  <small>JPG, PNG, WebP, MP4 ou WebM · <span data-file-limit>10 Mo maximum</span>. Fichier public par lien, même si la boutique est fermée. Prioritaire sur l’image du thème.</small>
+  <label>Choisir un fichier<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+  <small>JPG, PNG, WebP<span data-video-formats> · Vidéo avec Premium</span> · <span data-file-limit>10 Mo maximum</span>. Fichier public par lien, même si la boutique est fermée. Prioritaire sur l’image du thème.</small>
   <p role="status"></p><button type="button" disabled>Enregistrer le visuel</button><button type="button" class="secondary" hidden>Retirer le fichier</button></section>
   <button type="button" class="secondary" data-availability>${p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé'}</button><p role="status" data-availability-state></p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
@@ -726,10 +726,14 @@ async function stockPanel(area,tenant,products,reload,notice){
    const mb=n=>fmt(Math.ceil(n/10485.76)/100);
    const ratio=Math.max(u.bytes/u.maxBytes,u.files/u.maxFiles);
    meter.innerHTML=`<strong>Médias · ${u.premium?'Premium':'Gratuit'}</strong>
+    <small>${u.premium?'Photos et vidéos · Un visuel par produit.':'3 photos pour toute la boutique, liens compris. Les fichiers envoyés sont prioritaires. Passez à Premium pour plus de photos et les vidéos.'}</small>
     <div>${u.files} / ${u.maxFiles} fichiers · ${mb(u.bytes)} / ${mb(u.maxBytes)} Mo</div>
     <progress aria-label="Quota le plus utilisé" max="1" value="${Math.min(ratio,1)}"></progress>
     <small>${mb(u.maxFile)} Mo par fichier · Sur 24 h, ${u.uploads}/${u.maxUploads} envois et ${mb(u.traffic)}/${mb(u.maxBytes*2)} Mo, remplacements compris.</small>
-    ${ratio>=.8?'<strong>'+(ratio>=1?'Quota atteint.':'Quota bientôt atteint.')+' '+(u.premium?'Retirez un visuel pour libérer de la place.':'Premium permet 100 fichiers et 100 Mo. Contactez votre administrateur de plateforme.')+'</strong>':''}`;
+    ${ratio>=.8?'<strong>'+(ratio>=1?'Quota atteint.':'Quota bientôt atteint.')+' '+(u.premium?'Retirez un visuel pour libérer de la place.':'Premium inclut 100 fichiers et 100 Mo.')+'</strong>':''}`;
+   panel.querySelectorAll('.stock-media input[type=file]').forEach(x=>x.accept='image/jpeg,image/png,image/webp'+(u.premium?',video/mp4,video/webm':''));
+   panel.querySelectorAll('[data-media-heading]').forEach(x=>x.textContent=u.premium?'Photo ou vidéo':'Photo du produit');
+   panel.querySelectorAll('[data-video-formats]').forEach(x=>x.textContent=u.premium?', MP4 ou WebM':' · Vidéo avec Premium');
    panel.querySelectorAll('[data-file-limit]').forEach(x=>x.textContent=mb(u.maxFile)+' Mo maximum');
   }catch{if(rev===revision)meter.textContent='Quota indisponible. Le contrôle reste actif à l’envoi.'}
  }
@@ -2001,6 +2005,9 @@ function productMedia(el,p,base,quota,refreshMedia){
   const file=input.files[0],version=++sequence;
   current();status.textContent='';
   if(!file)return;
+  if(file.type.startsWith('video/')&&!quota()?.premium){
+   input.value='';status.textContent=quota()?'Les vidéos sont réservées à Premium.':'Vérification de la formule en attente. Réessayez.';return;
+  }
   if(!types[file.type]||!file.size||file.size>(quota()?.maxFile??10485760)){
    input.value='';status.textContent='Choisissez un fichier valide de '+((quota()?.maxFile??10485760)/1048576)+' Mo maximum.';return;
   }

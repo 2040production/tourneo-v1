@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=62b83b947245993f';
-import {escapeHtml as e,euros} from './experience.js?v=62b83b947245993f';
+import * as db from './supabase-client.js?v=0bcc7ae36b70e64d';
+import {escapeHtml as e,euros} from './experience.js?v=0bcc7ae36b70e64d';
 const plans=[['free','Gratuit'],['premium','Premium']];
 const label=p=>plans.find(x=>x[0]===p)?.[1]||p;
 const options=p=>plans.map(([v,l])=>'<option value="'+v+'" '+(v===p?'selected':'')+'>'+l+'</option>').join('');
