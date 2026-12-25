@@ -105,12 +105,23 @@ export async function listOperations(id,summary=false){
   if(rows.size===size)throw Error('Actualisez la liste des opérations.');
  }
 }
-export const listProducts=id=>request('/rest/v1/platform_products?select=*&tenant_id=eq.'+encodeURIComponent(id));
+async function pagesById(path,order,key){
+ const rows=new Map();
+ for(let offset=0;;offset+=500){
+  const page=await request(path+'&order='+order+'&limit=500&offset='+offset);
+  const size=rows.size;
+  for(const row of page)rows.set(key(row),row);
+  if(page.length<500)return [...rows.values()];
+  if(rows.size===size)throw Error('La liste a changé. Actualisez pour réessayer.');
+ }
+}
+export const inventoryDrivers=id=>pagesById('/rest/v1/platform_operations?select=id,name,kind,status&kind=eq.driver&status=eq.active&tenant_id=eq.'+encodeURIComponent(id),'id',r=>r.id);
+export const listProducts=id=>pagesById('/rest/v1/platform_products?select=*&tenant_id=eq.'+encodeURIComponent(id),'id',r=>r.id);
 export const listSales=id=>request('/rest/v1/platform_sales?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc');
 
 export const publicShop=slug=>request('/rest/v1/rpc/platform_public_shop',{p_slug:slug},false);
 
-export const driverStock=id=>request('/rest/v1/platform_driver_stock?select=*&tenant_id=eq.'+encodeURIComponent(id));
+export const driverStock=id=>pagesById('/rest/v1/platform_driver_stock?select=*&tenant_id=eq.'+encodeURIComponent(id),'driver_id,product_id',r=>r.driver_id+'-'+r.product_id);
 export const register=(email,password)=>request('/auth/v1/signup?redirect_to='+encodeURIComponent('https://2040production.github.io/tourneo-v1/'),{email,password},false);
 
 export async function ownRole(id){

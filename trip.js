@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=0bcc7ae36b70e64d';
-import {escapeHtml as e,euros} from './experience.js?v=0bcc7ae36b70e64d';
+import * as db from './supabase-client.js?v=016d5a49ae5fc66d';
+import {escapeHtml as e,euros} from './experience.js?v=016d5a49ae5fc66d';
 
 export function optimize(points,loop=false){
  const rad=Math.PI/180;

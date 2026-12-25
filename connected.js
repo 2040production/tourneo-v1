@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=0bcc7ae36b70e64d';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=0bcc7ae36b70e64d';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=0bcc7ae36b70e64d';
-import * as db from './supabase-client.js?v=0bcc7ae36b70e64d';
-import {ownerArea,planLabel} from './owner-ui.js?v=0bcc7ae36b70e64d';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=0bcc7ae36b70e64d';
+import {tripPanel} from './trip.js?v=016d5a49ae5fc66d';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=016d5a49ae5fc66d';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=016d5a49ae5fc66d';
+import * as db from './supabase-client.js?v=016d5a49ae5fc66d';
+import {ownerArea,planLabel,ownerEconomics} from './owner-ui.js?v=016d5a49ae5fc66d';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=016d5a49ae5fc66d';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -78,7 +78,7 @@ export async function openConnected(host,notice){
   host.innerHTML=(admin?'<div class="v1-admin"><header class="v1-title"><h1 tabindex="-1">'+e(items.find(x=>x[0]===tab)[1])+'</h1></header>':
    '<div class="eyebrow">ESPACE CONNECTÉ</div><h1>'+(operator?'Portail éditeur':'Tableau de bord')+'</h1><p class="lead">Votre espace de gestion sécurisé.</p>')+
    (admin?'':nav)+
-   (operator?'': '<label class="tenant-select">Entreprise<select id="spaces">'+tenants.map(t=>'<option value="'+e(t.id)+'" '+(t.id===chosen?'selected':'')+'>'+e(t.name)+'</option>').join('')+'</select></label>')+
+   (operator?'':admin&&tenants.length===1?'<p class="tenant-name">'+e(tenant.name)+'</p>': '<label class="tenant-select">Entreprise<select id="spaces">'+tenants.map(t=>'<option value="'+e(t.id)+'" '+(t.id===chosen?'selected':'')+'>'+e(t.name)+'</option>').join('')+'</select></label>')+
    (admin?nav:'')+'<div id="connected-area"></div><button id="logout" class="secondary">Déconnexion</button>'+(admin?'</div>':'');
   if(admin){
    const menu=host.querySelector('#more-pages'),more=host.querySelector('#more-button');
@@ -95,7 +95,7 @@ export async function openConnected(host,notice){
   const area=host.querySelector('#connected-area');
   if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
-   if(tab==='overview'){area.innerHTML='<div class="metrics"><article class="metric"><small>Entreprises</small><strong>'+tenants.length+'</strong></article><article class="metric"><small>Actives</small><strong>'+tenants.filter(t=>t.status==='active').length+'</strong></article><article class="metric"><small>Mensualités actives</small><strong>'+euros(tenants.filter(t=>t.status==='active').reduce((n,t)=>n+Number(t.monthly_cents),0))+'</strong></article></div>';ownerPushTest(area);return;}
+   if(tab==='overview'){ownerEconomics(area,tenants,(page,filter)=>dashboard(page,chosen,{filter}).catch(err=>notice(explain(err))));ownerPushTest(area);return;}
    if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
    else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
    area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
@@ -110,7 +110,9 @@ export async function openConnected(host,notice){
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
    const [records,myDriver,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),db.rpc('platform_my_driver',{p_tenant:chosen}),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
-   for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
+   const stockByProduct=new Map();
+   for(const b of balances)stockByProduct.set(b.product_id,(stockByProduct.get(b.product_id)||0)+Number(b.quantity));
+   for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+(stockByProduct.get(p.id)||0)))/1000;
    for(const p of catalog)p.quantity=Math.max(0,stock(p.quantity,reserved.filter(x=>x.product_id===p.id).map(x=>x.qty)).available);
    const methods={cash:'Espèces',card:'Carte',prepaid:'Déjà payé',credit:'À crédit'};
    const payment=r=>!r.lines?'':`<form data-finish="${e(r.id)}">
@@ -307,9 +309,13 @@ export async function openConnected(host,notice){
   if(tab==='overview'){
    area.innerHTML=`<section class="v1-work panel" aria-labelledby="work-title">
     <div class="work-head"><h2 id="work-title">À traiter</h2><button class="secondary" data-sync>Actualiser</button></div>
+    <button data-start hidden></button>
     <div data-actions aria-live="polite">Chargement des commandes…</div>
     <div class="work-foot"><small data-stamp></small><button class="secondary" data-solo>Je livre moi-même</button><button data-new>＋ Commande</button></div>
-   </section><section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
+   </section>
+   <div data-links class="work-links"><button class="secondary" data-open="stock">${icon('box')} Stock</button><button class="secondary" data-open="design">${icon('palette')} Ma boutique</button></div>
+   <details class="panel" data-plans><summary>Ma formule et tarifs</summary><div role="status"></div></details>
+   <section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
    <section class="panel core-account"><h2>Charges de l’entreprise</h2>
    <div data-expenses></div>
    <details><summary>Ajouter une charge</summary>
@@ -330,12 +336,58 @@ export async function openConnected(host,notice){
    };
    area.querySelector('[data-solo]').onclick=()=>dashboard('tours',chosen,{self:true}).catch(err=>notice(err.message));
    area.querySelector('[data-new]').onclick=()=>go('orders','',true);
+   const guide=area.querySelector('[data-start]');
+   const shortcuts=area.querySelector('[data-links]');
+   shortcuts.onclick=ev=>{
+    const button=ev.target.closest('[data-open]');
+    if(button)dashboard(button.dataset.open,chosen).catch(err=>notice(explain(err)));
+   };
+   const plans=area.querySelector('[data-plans]');
+   plans.ontoggle=async()=>{
+    if(!plans.open||plans.dataset.busy)return;
+    const target=plans.querySelector('[role=status]');
+    plans.dataset.busy='1';target.textContent='Chargement des formules…';
+    try{
+     const offers=await db.listPlans();
+     const premium=offers.find(p=>p.code==='premium'),free=offers.find(p=>p.code==='free');
+     if(!premium||!free)throw Error();
+     const line=(p,k,label)=>p[k]==null?'':e(p[k])+' '+label+' · ';
+     target.innerHTML='<div class="plans-grid">'+[free,premium].map(p=>{
+      const paid=p.code==='premium',current=tenant.plan_code===p.code;
+      return '<section class="'+(current?'selected':'')+'"><strong>'+e(planLabel(p.code))+(current?' · Actuelle':'')+'</strong><b>'+euros(p.monthly_cents)+' / mois</b><span>'+line(p,'max_products','produits')+line(p,'max_daily_orders','commandes par jour')+(paid?'100 médias, vidéos incluses · 100 Mo':'3 photos · 10 Mo')+'</span><small>'+(p.imports_enabled?'Import de produits inclus':'Ajout manuel des produits')+'</small></section>';
+     }).join('')+'</div><p>Tarifs catalogue. Pour changer de formule, contactez le gestionnaire de TOURNEO. Aucun changement automatique.</p>'+
+      '<label>Commandes prévues par mois<input type="number" inputmode="numeric" min="1" max="1000000" placeholder="Ex. 150"></label><output></output>';
+     const input=target.querySelector('input');
+     input.oninput=()=>{
+      const n=input.valueAsNumber;
+      target.querySelector('output').textContent=!input.value?'':input.validity.valid?'Coût Premium par commande ≈ '+euros(Math.round(premium.monthly_cents/n)):'Saisissez un nombre entier positif jusqu’à 1 000 000.';
+     };
+    }catch{target.textContent='Tarifs indisponibles. Fermez puis rouvrez pour réessayer.';delete plans.dataset.busy}
+   };
+   function nextStep(totals){
+    const steps=[
+     [totals.approval,'Valider les commandes','orders','approval'],
+     [totals.handoff,'Confirmer les remises','orders','handoff'],
+     [totals.ready,'Affecter les commandes','orders','ready'],
+     [totals.held,'Revoir les commandes en pause','orders','held'],
+     [!totals.products,'Ajouter mon premier produit','stock'],
+     [totals.in_delivery,'Suivre les livraisons','orders','in_delivery'],
+     [!totals.drivers,'Préparer ma première tournée','tours']
+    ];
+    const step=steps.find(([show])=>show);
+    guide.hidden=!step;
+    if(!step)return;
+    const [,label,page,status]=step;
+    guide.innerHTML='<span><small>'+(page==='orders'?'Prochaine action':'Pour démarrer')+'</small><strong>'+label+'</strong></span><span aria-hidden="true">→</span>';
+    guide.onclick=()=>page==='stock'?dashboard('stock',chosen,{add:true}).catch(err=>notice(explain(err))):go(page,status);
+   }
    async function refreshWork(){
     sync.disabled=true;actions.setAttribute('aria-busy','true');
     try{
-     const records=await db.listOperations(chosen,true);
+     const totals=await db.rpc('platform_work_summary',{p_tenant:chosen});
      if(!area.isConnected)return;
-     const counts=(kind,status)=>records.filter(r=>r.kind===kind&&matchesOperation(r,status)).length;
+     nextStep(totals);
+     const counts=(kind,status)=>totals[status];
      const tiles=(items)=>items.map(([status,label,kind='order'])=>{
       const n=counts(kind,status);
       return '<button class="work-tile '+(n?'has-items':'')+'" data-view="'+kind+'" data-state="'+status+'"><span>'+label+'</span><strong>'+n+'</strong><span aria-hidden="true">›</span></button>';
@@ -343,7 +395,7 @@ export async function openConnected(host,notice){
      actions.innerHTML='<div class="work-grid">'+tiles([['approval','À valider'],['handoff','Remises à confirmer'],['ready','À affecter'],['held','En pause']])+'</div><h3>En cours</h3><div class="work-grid live">'+tiles([['in_delivery','En livraison'],['active','Tournées actives','tour']])+'</div>';
      stamp.textContent='Toutes dates · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
      actions.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.view==='order'?'orders':'tours',b.dataset.state));
-    }catch{actions.innerHTML='<p role="alert">Commandes indisponibles. Utilisez Actualiser pour réessayer.</p>';stamp.textContent='';}
+    }catch{guide.hidden=true;actions.innerHTML='<p role="alert">Commandes indisponibles. Utilisez Actualiser pour réessayer.</p>';stamp.textContent='';}
     finally{sync.disabled=false;actions.removeAttribute('aria-busy')}
    }
    sync.onclick=()=>{void refreshWork();void load()};
@@ -411,12 +463,17 @@ export async function openConnected(host,notice){
    await load();return;
   }
   const products=(await db.listProducts(chosen)).map(db.withMedia);
+  if(!area.isConnected)return;
+  if(ownerState.product){
+   const index=products.findIndex(p=>p.id===ownerState.product);
+   if(index>0)products.unshift(...products.splice(index,1));
+  }
   if(tab==='design'){
    if(!tenant.shop_enabled){area.textContent='La boutique est désactivée.';return;}
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=0bcc7ae36b70e64d');
+   const {mountEditor}=await import('./visual-editor.js?v=016d5a49ae5fc66d');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -438,9 +495,12 @@ export async function openConnected(host,notice){
    form.querySelector('#reset-settings').onclick=()=>{form.reset();form.dispatchEvent(new Event('input'));};
    return;
   }
-  area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+products.map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix de vente par unité (€)<input name="price" type="number" min="0" step=".01" required></label><label>Prix d’achat par unité (€)<input name="cost" type="number" min="0" step=".01" inputmode="decimal" required></label><small>Indiquez zéro uniquement si le produit est gratuit.</small><button>Ajouter</button></form></section>'+
+  area.innerHTML=tab==='stock'?'<section class="panel"><h2>Stock</h2>'+(staff?products:[]).map(p=>'<div class="record"><strong>'+e(p.name)+'</strong><span>'+e(p.quantity)+' '+e(p.unit)+'</span><b>'+euros(p.price_cents)+'</b></div>').join('')+'</section><section class="panel"><h2>Ajouter un produit</h2><form id="addP"><label>Produit<input name="name" required></label><label>Unité<input name="unit" value="pièce" required></label><label>Quantité<input name="qty" type="number" min="0" step=".001" required></label><label>Prix de vente par unité (€)<input name="price" type="number" min="0" step=".01" required></label><label>Prix d’achat par unité (€)<input name="cost" type="number" min="0" step=".01" inputmode="decimal" required></label><small>Indiquez zéro uniquement si le produit est gratuit.</small><button>Ajouter</button></form></section>'+
    '<section class="panel"><h2>Importer des produits</h2>'+(tenant.plan_code==='premium'?'<form id="importP"><label>Liste JSON des produits<textarea name="rows" required placeholder=\'[{"name":"Fleurs","unit":"pièce","quantity":10,"price_cents":500,"cost_cents":250}]\'></textarea></label><button>Importer</button></form>':'<p>Disponible avec la formule Premium.</p>')+'</section>':
    '<section class="panel"><h2>Enregistrer une vente</h2><form id="sellP"><label>Produit<select name="product">'+products.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</select></label><label>Quantité<input name="qty" type="number" min=".001" step=".001" required></label><button>Valider</button></form></section>';
+  if(tab==='stock'&&!staff&&ownerState.add){
+   const first=area.querySelector('#addP input');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});
+  }
   if(tab==='stock'&&staff){
    area.querySelectorAll('section:not(:first-child)').forEach(el=>el.remove());
    await selfPay(area,chosen,notice);return;
@@ -448,7 +508,7 @@ export async function openConnected(host,notice){
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
   area.querySelector('#addP')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);const b=ev.target.querySelector('button');if(b.disabled)return;b.disabled=true;
    try{if(Number(f.get('cost'))>Number(f.get('price'))&&!confirm('Le prix de vente est inférieur au prix d’achat. Continuer ?'))return;
-   await db.rpc('platform_product_costed',{p_tenant:chosen,p_cost:Math.round(Number(f.get('cost'))*100),p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen);notice('Produit ajouté.');}catch(err){notice(err.message);}finally{b.disabled=false}});
+   const product=await db.rpc('platform_product_costed',{p_tenant:chosen,p_cost:Math.round(Number(f.get('cost'))*100),p_name:f.get('name'),p_unit:f.get('unit'),p_qty:Number(f.get('qty')),p_price:Math.round(Number(f.get('price'))*100)});await dashboard(tab,chosen,{product});notice('Produit ajouté.');}catch(err){notice(err.message);}finally{b.disabled=false}});
   area.querySelector('#sellP')?.addEventListener('submit',async ev=>{
    ev.preventDefault();const form=ev.target,f=new FormData(form),btn=form.querySelector('button');
    if(btn.disabled)return;
@@ -657,7 +717,7 @@ export function stockFigures(p,balances){
  return {total,drivers:drivers/1000,revenue,cost,margin:margin(revenue,cost)};
 }
 async function stockPanel(area,tenant,products,reload,notice){
- const [drivers,stocks,reservations]=await Promise.all([db.listOperations(tenant),db.driverStock(tenant),db.rpc('platform_reservations',{p_tenant:tenant})]);
+ const [drivers,stocks,reservations]=await Promise.all([db.inventoryDrivers(tenant),db.driverStock(tenant),db.rpc('platform_reservations',{p_tenant:tenant})]);
  if(!area.isConnected)return;
  const people=drivers.filter(d=>d.kind==='driver'&&d.status==='active');
  const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:3});
@@ -677,16 +737,24 @@ async function stockPanel(area,tenant,products,reload,notice){
  const search=panel.querySelector('input'),filter=panel.querySelector('select');
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const summary=panel.querySelector('#inventory-summary'),list=panel.querySelector('#inventory-list');
+ const byProduct=new Map();
+ for(const x of reservations){
+  if(!byProduct.has(x.product_id))byProduct.set(x.product_id,[]);
+  byProduct.get(x.product_id).push(x.qty);
+ }
  const card=({p,total,drivers:held,margin})=>{
-  const balances=groups.get(p.id)||[];
-  const heldStock=stock(total,reservations.filter(x=>x.product_id===p.id).map(x=>x.qty));
+  const heldStock=stock(total,byProduct.get(p.id)||[]);
   const unit=p.cost_cents==null?null:p.price_cents-p.cost_cents;
   const rate=unit!=null&&p.price_cents>0?' · '+fmt(Math.round(unit/p.price_cents*1000)/10)+' % du prix':'';
-  const options=people.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+fmt(balances.find(s=>s.driver_id===d.id)?.quantity||0)+' '+e(p.unit)+'</option>').join('');
+
   return `<details data-stock="${e(p.id)}"><summary><strong>${e(p.name)}</strong> · ${total?fmt(total)+' '+e(p.unit):'Rupture'}
   <small>Réservé ${fmt(heldStock.reserved)} · Disponible ${fmt(heldStock.available)}</small><small>Dépôt ${fmt(p.quantity)} · Livreurs ${fmt(held)} · Vente ${euros(p.price_cents)}</small>
-  <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary>
-  <p>Marge brute potentielle sur ce stock · ${unit==null?'Inconnue':money(margin)}</p>
+  <small>${unit==null?'Coût manquant':(unit<0?'Vente à perte':'Marge unitaire')+' · '+euros(unit)+rate}</small></summary></details>`;
+ };
+ const body=({p,margin})=>{
+  const balances=new Map((groups.get(p.id)||[]).map(b=>[b.driver_id,b.quantity]));
+  const options=people.map(d=>'<option value="'+e(d.id)+'">'+e(d.name)+' · '+fmt(balances.get(d.id)||0)+' '+e(p.unit)+'</option>').join('');
+  return `<p>Marge brute potentielle sur ce stock · ${p.cost_cents==null?'Inconnue':money(margin)}</p>
 <section class="stock-media"><strong data-media-heading>Photo du produit</strong>
   <div class="media-preview"></div>
   <label>Choisir un fichier<input type="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -700,19 +768,46 @@ async function stockPanel(area,tenant,products,reload,notice){
   <label><span>Quantité à ajouter</span><input name="qty" type="number" required min=".001" step=".001"></label>
   <label>Motif<input name="reason" maxlength="160" placeholder="Facultatif pour une entrée"></label><button>Valider le mouvement</button></form>
   ${options?`<form data-action="move"><label>Livreur et stock actuel<select name="driver">${options}</select></label><label>Sens<select name="direction"><option value="1">Dépôt vers livreur</option><option value="-1">Retour au dépôt</option></select></label><label>Quantité<input name="qty" type="number" required min=".001" step=".001"></label><button>Transférer</button></form>`:'<p>Ajoutez un livreur pour transférer du stock.</p>'}
-  <button class="secondary" data-log>Historique des entrées, corrections et tarifs</button><div data-history></div></details>`;
+  <button class="secondary" data-log>Historique des entrées, corrections et tarifs</button><div data-history></div>`;
  };
- list.innerHTML=entries.map(card).join('');
+ const more=document.createElement('button');
+ more.type='button';more.className='secondary inventory-more';list.after(more);
+ const rows=new Map();
+ let limit=24;
+ const showRows=matches=>{
+  const fragment=document.createDocumentFragment();
+  for(const entry of matches.slice(0,limit)){
+   let row=rows.get(entry.p.id);
+   if(!row){
+    const temp=document.createElement('template');temp.innerHTML=card(entry);
+    row=temp.content.firstElementChild;
+    rows.set(entry.p.id,row);
+    row.ontoggle=()=>{
+     if(!row.open||row.dataset.loaded)return;
+     row.insertAdjacentHTML('beforeend',body(entry));row.dataset.loaded='1';
+     bindRow(row,entry.p);
+     if(quota)applyQuota(row,quota);
+    };
+   }
+   fragment.append(row);
+  }
+  list.replaceChildren(fragment);
+  more.hidden=matches.length<=limit;
+  more.textContent='Afficher la suite · '+Math.max(0,matches.length-limit)+' restants';
+ };
+ more.onclick=()=>{const old=limit;limit+=24;filterRows();list.children[old]?.querySelector('summary')?.focus()};
+
  function filterRows(){
   const q=norm(search.value),mode=filter.value;
-  let revenue=0,cost=0,missing=0,count=0;
+  const matches=[];let revenue=0,cost=0,missing=0,count=0;
   entries.forEach((v,i)=>{
    const p=v.p;
    const show=norm(p.name).includes(q)&&(!mode||({empty:v.total===0,central:Number(p.quantity)===0,unknown:p.cost_cents==null,loss:p.cost_cents!=null&&p.price_cents<p.cost_cents})[mode]);
-   list.children[i].hidden=!show;
+   if(show)matches.push(v);
    if(!show)return;
    count++;revenue+=v.revenue;if(v.cost==null)missing++;else cost+=v.cost;
   });
+  showRows(matches);
   summary.innerHTML=count?`<p>${count} produit(s) · Dépôt et livreurs au tarif actuel</p><div class="metrics">${[['Valeur au coût',missing?null:cost],['Vente potentielle',revenue],['Marge potentielle',missing?null:revenue-cost]].map(([k,v])=>'<article class="metric"><small>'+k+'</small><strong>'+(v==null?'Inconnue':euros(v))+'</strong></article>').join('')}</div>`+(missing?'<p>Coût manquant pour '+missing+' produit(s) en stock.</p>':''):'<p>Aucun produit à afficher.</p>';
  }
  const meter=panel.querySelector('[data-media-quota]');
@@ -731,16 +826,20 @@ async function stockPanel(area,tenant,products,reload,notice){
     <progress aria-label="Quota le plus utilisé" max="1" value="${Math.min(ratio,1)}"></progress>
     <small>${mb(u.maxFile)} Mo par fichier · Sur 24 h, ${u.uploads}/${u.maxUploads} envois et ${mb(u.traffic)}/${mb(u.maxBytes*2)} Mo, remplacements compris.</small>
     ${ratio>=.8?'<strong>'+(ratio>=1?'Quota atteint.':'Quota bientôt atteint.')+' '+(u.premium?'Retirez un visuel pour libérer de la place.':'Premium inclut 100 fichiers et 100 Mo.')+'</strong>':''}`;
-   panel.querySelectorAll('.stock-media input[type=file]').forEach(x=>x.accept='image/jpeg,image/png,image/webp'+(u.premium?',video/mp4,video/webm':''));
-   panel.querySelectorAll('[data-media-heading]').forEach(x=>x.textContent=u.premium?'Photo ou vidéo':'Photo du produit');
-   panel.querySelectorAll('[data-video-formats]').forEach(x=>x.textContent=u.premium?', MP4 ou WebM':' · Vidéo avec Premium');
-   panel.querySelectorAll('[data-file-limit]').forEach(x=>x.textContent=mb(u.maxFile)+' Mo maximum');
+   applyQuota(panel,u);
   }catch{if(rev===revision)meter.textContent='Quota indisponible. Le contrôle reste actif à l’envoi.'}
  }
+ function applyQuota(scope,u){
+   const mb=n=>fmt(n/1048576);
+   scope.querySelectorAll('.stock-media input[type=file]').forEach(x=>x.accept='image/jpeg,image/png,image/webp'+(u.premium?',video/mp4,video/webm':''));
+   scope.querySelectorAll('[data-media-heading]').forEach(x=>x.textContent=u.premium?'Photo ou vidéo':'Photo du produit');
+   scope.querySelectorAll('[data-video-formats]').forEach(x=>x.textContent=u.premium?', MP4 ou WebM':' · Vidéo avec Premium');
+   scope.querySelectorAll('[data-file-limit]').forEach(x=>x.textContent=mb(u.maxFile)+' Mo maximum');
+ }
  refreshMedia();
- search.oninput=filter.onchange=filterRows;filterRows();
- list.querySelectorAll('[data-stock]').forEach((el,i)=>{
-  const p=entries[i].p,base={p_tenant:tenant,p_product:p.id};
+ search.oninput=filter.onchange=()=>{limit=24;filterRows()};filterRows();
+ function bindRow(el,p){
+  const base={p_tenant:tenant,p_product:p.id};
   const action=(p_action,args={})=>db.rpc('platform_inventory',{...base,p_action,...args});
   productMedia(el,p,base,()=>quota,refreshMedia);
   const toggle=el.querySelector('[data-availability]');
@@ -782,7 +881,7 @@ async function stockPanel(area,tenant,products,reload,notice){
     if(area.isConnected){notice('Enregistré.');await reload();}
    }catch(err){notice(err.message);}finally{b.disabled=false;}
   });
- });
+ }
 }
 function settlementSummary(s){
  const totals=[['Total livré',s.total],['Réglé au total',s.paid],['Reste à percevoir',s.due]];

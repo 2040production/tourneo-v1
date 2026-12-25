@@ -478,3 +478,63 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .shop-products.list article:has(video.product-image){flex-wrap:wrap}
 .shop-products.list video.product-image{width:100%;height:auto;max-height:240px;object-fit:contain}
 [data-media-quota] progress{width:100%;height:.65rem;accent-color:#529eef}
+
+/* Administration — accueil et catalogue */
+.v1-admin .tenant-name{margin:4px 0 12px;color:#c1d6f1;font-weight:600;overflow-wrap:anywhere}
+.v1-admin .v1-title{align-items:center;gap:8px;flex-wrap:wrap}
+.v1-admin .v1-title .badge{line-height:1.55;color:#cddbf1;font-size:13px}
+.v1-admin :is(button,input,select,summary):focus-visible{outline:3px solid #8ce2ff;outline-offset:3px}
+.v1-admin :is(button,input,select,summary){scroll-margin-block:96px}
+.v1-work.panel{background:linear-gradient(145deg,#192e4a,#101c30 74%);border-color:#385070}
+.v1-work .work-head h2{font-size:21px;letter-spacing:-.03em}
+.v1-work .work-head [data-sync]{min-height:44px;background:#14243b;color:#d9ecff}
+.v1-work [data-start]:not([hidden]){display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;margin:12px 0;padding:14px 16px;gap:10px;border:1px solid #958bff;border-radius:16px;background:linear-gradient(110deg,#493c9c,#343783);color:white;box-shadow:none}
+.v1-work [data-start] small{display:block;color:#e2dfff;font-size:12px;letter-spacing:.04em;margin-bottom:4px}
+.v1-work [data-start] strong{font-size:16px;line-height:1.35}
+.v1-work [data-start]>span:last-child{font-size:24px}
+.v1-work .work-grid{grid-auto-rows:1fr;gap:9px}
+.v1-work .work-tile{min-height:68px;border-radius:14px;background:#111f34;color:#dce7fa;box-shadow:none;line-height:1.35;padding:12px}
+.v1-work .work-tile.has-items{background:#282f53;border-color:#857bd1;color:white}
+.v1-work .work-grid.live .has-items{background:#133637;border-color:#38857e}
+.v1-work .work-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.v1-work .work-foot small{grid-column:1/-1;color:#c2d2e8}
+.v1-work .work-foot button{width:100%;min-height:48px;line-height:1.3}
+.v1-admin .work-links,.plans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.v1-admin .work-links button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px}
+.v1-admin .work-links svg{width:19px;height:19px;flex-shrink:0}
+.v1-admin .plans-grid section{display:grid;gap:8px;border-radius:14px;border:1px solid #435778;background:#101f35;padding:14px}
+.v1-admin .plans-grid section.selected{border-color:#9c98ff;background:#262e51}
+.v1-admin .plans-grid b{font-size:20px}
+.v1-admin [data-plans] summary,.inventory summary{min-height:48px;cursor:pointer}
+.v1-admin [data-plans] output{display:block;color:#82edd1;margin-top:8px}
+.inventory .inventory-more:not([hidden]){width:100%;min-height:48px;margin-top:12px}
+.inventory [data-stock]>summary{padding-block:8px;line-height:1.5;overflow-wrap:anywhere}
+.inventory [data-stock]>summary small{display:block;color:#c0d2e6}
+.inventory [data-stock][open]{border-color:#8f88fc}
+.inventory [data-media-quota]{background:#102039;margin-inline:0}
+@media(max-width:640px){
+ .v1-admin .v1-title{justify-content:space-between}
+ .v1-admin .v1-title h1{font-size:22px}
+ .v1-admin :is(input,textarea,select){min-height:46px;font-size:16px;max-width:100%}
+ .v1-admin .plans-grid{grid-template-columns:1fr}
+ .v1-admin .work-links button,.v1-work .work-foot button{font-size:14px;padding:10px 6px}
+ .v1-admin .work-links{gap:8px}
+ .v1-work .work-tile{font-size:14px;gap:4px;padding:10px}
+ .v1-work .work-foot [data-solo]{order:initial}
+ .v1-admin .v1-nav .tabs .tab{min-height:48px}
+}
+@media(max-width:355px){.v1-work .work-grid{grid-template-columns:1fr}.v1-work .work-tile{min-height:48px}.v1-admin .work-links svg{display:none}}
+
+.v1-work .work-grid button.work-tile{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto;align-items:end;gap:6px}
+.v1-work .work-tile span:first-child{grid-column:1/-1;align-self:start}
+.v1-work .work-tile strong{justify-self:start}
+.v1-work .work-tile span:last-child{align-self:center}
+.v1-admin .inventory .owner-tools{align-items:end}
+.v1-admin .inventory-more[hidden],.v1-admin [data-start][hidden]{display:none}
+
+.owner-economics summary,.owner-economics button{min-height:48px;line-height:1.4}
+.owner-economics summary{padding-block:14px;cursor:pointer}
+.owner-economics output:not(:empty){display:grid;gap:8px;background:#102239;padding:14px;border:1px solid #415d7e;border-radius:14px;margin:12px 0}
+.owner-economics output strong{font-size:19px;color:#c9caff}
+.owner-economics .metric strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:640px){.owner-economics .owner-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.owner-economics input{font-size:16px;min-height:46px}}

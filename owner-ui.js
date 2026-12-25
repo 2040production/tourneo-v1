@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=0bcc7ae36b70e64d';
-import {escapeHtml as e,euros} from './experience.js?v=0bcc7ae36b70e64d';
+import * as db from './supabase-client.js?v=016d5a49ae5fc66d';
+import {escapeHtml as e,euros} from './experience.js?v=016d5a49ae5fc66d';
 const plans=[['free','Gratuit'],['premium','Premium']];
 const label=p=>plans.find(x=>x[0]===p)?.[1]||p;
 const options=p=>plans.map(([v,l])=>'<option value="'+v+'" '+(v===p?'selected':'')+'>'+l+'</option>').join('');
@@ -116,3 +116,47 @@ export function ownerArea(area,tenants,tab,refresh,notice,state={}){
  render();
 }
 export const planLabel=label;
+
+export function ownerEconomics(area,tenants,navigate){
+ const active=tenants.filter(t=>t.status==='active');
+ const billed=active.filter(t=>Number(t.monthly_cents)>0);
+ const total=billed.reduce((n,t)=>n+Number(t.monthly_cents),0);
+ const late=companyRows(tenants,true,'','late');
+ const average=billed.length?total/billed.length:0;
+ const share=active.length?Math.round(billed.length/active.length*100)+' %':'—';
+ area.innerHTML=`<section class="panel owner-economics">
+  <h2>Abonnements</h2>
+  <div class="metrics">
+   <article class="metric"><small>Entreprises actives</small><strong>${active.length} / ${tenants.length}</strong></article>
+   <article class="metric"><small>Avec mensualité</small><strong>${billed.length} · ${share}</strong></article>
+   <article class="metric"><small>Mensualités prévues</small><strong>${euros(total)}</strong></article>
+   <article class="metric"><small>Moyenne par compte payant</small><strong>${average?euros(Math.round(average)):'—'}</strong></article>
+  </div>
+  <p>Montants contractuels des entreprises actives. Les encaissements sont suivis dans Mensualités.</p>
+  <div class="owner-tools"><button data-late>Échéances dépassées · ${late.length}</button><button class="secondary" data-free>Entreprises en formule gratuite</button></div>
+  <details><summary>Simuler mes coûts mensuels</summary>
+   <p>Saisissez vos estimations sur la même base fiscale que les tarifs. Elles restent sur cet écran.</p>
+   <div class="owner-tools">
+   <label>Frais fixes (€)<input type="number" step=".01" min="0" max="10000000" inputmode="decimal" placeholder="Hébergement, outils…" required></label>
+   <label>Coût par entreprise active (€)<input type="number" step=".01" min="0" max="10000000" inputmode="decimal" placeholder="Stockage, envois…" required></label>
+   </div>
+   <output aria-live="polite"></output>
+   <small>Projection sur un mois, toutes les mensualités prévues étant réglées. Chaque nouveau compte ajoute son coût variable et la mensualité moyenne actuelle.</small>
+  </details></section>`;
+ area.querySelector('[data-late]').onclick=()=>navigate('billing','late');
+ area.querySelector('[data-free]').onclick=()=>navigate('companies','free');
+ const [fixed,unit]=area.querySelectorAll('input');
+ const output=area.querySelector('output');
+ fixed.oninput=unit.oninput=()=>{
+  if(!fixed.validity.valid||!unit.validity.valid){output.textContent='Renseignez deux montants positifs ou nuls.';return}
+  const variable=Math.round(unit.valueAsNumber*100);
+  const cost=Math.round(fixed.valueAsNumber*100)+active.length*variable;
+  const delta=total-cost;
+  const contribution=total-variable*billed.length;
+  const result=delta>=0?'Les mensualités prévues couvrent les coûts saisis.':
+   !billed.length?'Ajoutez une première mensualité pour estimer le seuil.':
+   contribution<=0?'Le coût par entreprise atteint ou dépasse la mensualité moyenne.':
+   'Comptes payants supplémentaires nécessaires pour couvrir ces coûts · '+Math.ceil(-delta*billed.length/contribution);
+  output.innerHTML='<span>Coûts estimés · '+euros(cost)+'</span><strong>Solde prévisionnel · '+euros(delta)+'</strong><span>'+result+'</span>';
+ };
+}
