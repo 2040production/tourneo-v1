@@ -1,6 +1,6 @@
 
-import * as db from './supabase-client.js?v=1d075a587cdaff35';
-import {openInvite,openConnected} from './connected.js?v=1d075a587cdaff35';
+import * as db from './supabase-client.js?v=9d43579c7371e0a6';
+import {openInvite,openConnected} from './connected.js?v=9d43579c7371e0a6';
 const host=document.querySelector('#content'), toast=document.querySelector('#toast');
 function notice(s){
  toast.textContent=s;toast.hidden=false;

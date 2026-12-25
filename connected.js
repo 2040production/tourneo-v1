@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=1d075a587cdaff35';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=1d075a587cdaff35';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=1d075a587cdaff35';
-import * as db from './supabase-client.js?v=1d075a587cdaff35';
-import {ownerArea,planLabel} from './owner-ui.js?v=1d075a587cdaff35';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=1d075a587cdaff35';
+import {tripPanel} from './trip.js?v=9d43579c7371e0a6';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=9d43579c7371e0a6';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=9d43579c7371e0a6';
+import * as db from './supabase-client.js?v=9d43579c7371e0a6';
+import {ownerArea,planLabel} from './owner-ui.js?v=9d43579c7371e0a6';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9d43579c7371e0a6';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -125,6 +125,11 @@ export async function openConnected(host,notice){
    const tours=records.filter(r=>r.kind==='tour'&&r.status==='active');
    const driver=t=>myDriver&&t.data.driver===myDriver?'Moi-même':records.find(d=>d.kind==='driver'&&d.id===t.data.driver)?.name||'Livreur indisponible';
    const entries=records.filter(r=>r.kind===kind);
+   const personal=tours.filter(t=>myDriver&&t.data.driver===myDriver);
+   const driving=kind==='order'&&ownerState.drive&&personal.find(t=>t.id===ownerState.route);
+   const goDrive=(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message));
+   if(driving)drivingView(area,driving,records,ownerState,payment,goDrive,chosen);
+   else{
    const rows=entries.map(r=>{
     const title='<strong>'+e(r.id===myDriver?'Moi-même · '+r.name:r.name)+'</strong>'+(kind==='driver'?'':access(r));
     if(kind==='tour'){
@@ -159,6 +164,29 @@ export async function openConnected(host,notice){
    if(kind==='driver')attachAccounts(area,chosen,notice,records);
    if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
    if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice,tenant.plan_code==='premium');
+   if(kind==='tour'){
+    const cards=area.querySelectorAll('.dispatch-board > article');
+    entries.forEach((t,i)=>{
+     if(personal.includes(t)){
+      const button=document.createElement('button');button.textContent='Mode conduite';button.dataset.soloDrive=t.id;
+      button.onclick=()=>goDrive('orders',{route:t.id,drive:true});cards[i].prepend(button);
+     }
+     if(ownerState.review===t.id){
+      const trip=cards[i].querySelector('.trip-info');
+      if(trip)trip.open=true;
+      cards[i].scrollIntoView({block:'start'});
+     }
+    });
+   }
+   if(kind==='order'&&personal.length){
+    const row=document.createElement('div');row.className='solo-actions';
+    for(const t of personal){
+     const button=document.createElement('button');button.textContent='Mode conduite · '+t.name;button.dataset.soloDrive=t.id;
+     button.onclick=()=>goDrive('orders',{route:t.id,drive:true});row.append(button);
+    }
+    area.querySelector('h2').before(row);
+   }
+   }
    area.querySelectorAll('[data-step]').forEach(button=>button.onclick=async()=>{
     const order=entries.find(o=>o.id===button.dataset.order);
     const action=button.dataset.step;
@@ -223,6 +251,7 @@ export async function openConnected(host,notice){
      void save(form.querySelector('button'),'platform_finish_from',{p_source:form.elements.source.value||null,p_order:order.id,p_tour:order.tour_id,p_method:method.value,p_paid:amount});
     };
    });
+   if(driving)return;
    const create=area.querySelector('#operation');
    if(kind==='tour'){
     const driverField=create.elements.namedItem('driver'),drivers=records.filter(r=>r.kind==='driver'&&r.status==='active');
@@ -243,7 +272,7 @@ export async function openConnected(host,notice){
      const active=tours.filter(t=>myDriver&&t.data.driver===myDriver);
      if(active.length===1){
       const route=active[0].id;
-      await dashboard('orders',chosen,records.some(o=>o.kind==='order'&&o.tour_id===route&&o.status!=='cancelled')?{route}:{status:'active'});return;
+      await dashboard('orders',chosen,records.some(o=>o.kind==='order'&&o.tour_id===route&&!completed(o.status))?{route,drive:true}:{status:'active'});return;
      }
      if(!active.length)start();
      else{const search=area.querySelector('input[type=search]');search.value='Moi-même';search.dispatchEvent(new Event('input'))}
@@ -387,7 +416,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=1d075a587cdaff35');
+   const {mountEditor}=await import('./visual-editor.js?v=9d43579c7371e0a6');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -1312,6 +1341,8 @@ async function publicStore(host,slug,notice){
  <dialog class="web-cart" aria-labelledby="cart-title"><form><div class="section-heading"><h2 id="cart-title">Mon panier</h2><button class="secondary" type="button" data-close-cart>Fermer</button></div>
  <div data-items></div><strong data-total></strong><div data-account-info></div>
  <label>Nom ou pseudo<input name="customer" required maxlength="100" autocomplete="name"></label>
+ <label>Téléphone pour la livraison (facultatif)<input name="phone" type="tel" autocomplete="tel" maxlength="32" inputmode="tel"></label>
+ <small>Pour vous joindre pendant la livraison. Le numéro est supprimé à la livraison ou à l’annulation.</small>
  <label>Adresse de livraison<textarea name="address" required minlength="4" maxlength="250" autocomplete="street-address" placeholder="Rue, code postal et ville"></textarea></label>
  <small>Le commerce confirmera la disponibilité et la livraison par message. Aucun paiement en ligne. Conservez votre lien de suivi après l’envoi.</small>
  <p role="alert"></p><button type="submit">Envoyer la commande</button></form></dialog>`);
@@ -1463,6 +1494,8 @@ function customerArea(host,slug,notice){
  signIn();
  return {checkoutInfo,submit(args,f){
   if(working)throw Error('Patientez pendant la connexion.');
+  const phone=String(f.get('phone')||'').trim();
+  if(phone)return db.rpc('platform_phone_checkout',{...args,p_phone:phone,p_account:!!account,p_ref:account&&f.has('useRef')?ref:null});
   return account?db.rpc('platform_customer_checkout',{...args,p_ref:f.has('useRef')?ref:null}):db.rpc('platform_checkout',args);
  }};
 }
@@ -1865,3 +1898,46 @@ function ownerPushTest(area){
 }
 
 const matchesOperation=(r,s)=>r.archived_at?s==='archived':r.held_at?(!s||s==='held'):!s||(s==='approval'&&!r.approved_at&&['active','assigned'].includes(r.status))||(s==='ready'&&r.status==='active'&&!!r.approved_at&&!r.tour_id)||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
+
+function drivingView(area,tour,records,state,payment,go,tenant){
+ const stops=records.filter(o=>o.kind==='order'&&o.tour_id===tour.id&&o.status!=='cancelled')
+  .sort((a,b)=>(Number(a.route_position)||Infinity)-(Number(b.route_position)||Infinity)||a.created_at.localeCompare(b.created_at));
+ const done=stops.filter(o=>o.status==='delivered'),left=stops.filter(o=>o.status!=='delivered');
+ const ready=left.filter(o=>!o.held_at);
+ const order=ready.find(o=>o.id===state.stop)||ready.find(o=>o.status==='in_delivery')||ready.find(o=>o.approved_at)||ready[0];
+ state.stop=order?.id;
+ const paid=done.reduce((sum,o)=>sum+Number(o.paid_cents||0),0);
+ const label=o=>o.held_at?'En pause':o.status==='in_delivery'?'En livraison':o.approved_at?'Prête':'Accord attendu';
+ const action=(key,title)=>'<button data-order="'+e(order.id)+'" data-step="'+key+'">'+title+'</button>';
+ const content=order?`<article class="drive-stop">
+ <span class="drive-tag">Arrêt ${stops.indexOf(order)+1} · ${label(order)}</span>
+ <h2>${e(order.name)}</h2><p class="drive-address">${e(order.data.address)}</p>
+ <div class="drive-tools"><a href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${encodeURIComponent(order.data.address)}" target="_blank" rel="noopener noreferrer">Itinéraire GPS ↗</a><a hidden data-call>Appeler</a></div>
+ <details data-chat="${e(order.id)}"><summary>Discussion et suivi GPS</summary><div></div></details>
+ <div class="drive-total">Commande <strong>${euros(order.total_cents)}</strong></div>
+ <ul>${(order.lines||[]).map(l=>'<li>'+e(l.qty)+' '+e(l.unit)+' · '+e(l.name)+'</li>').join('')}</ul>
+ ${order.status==='in_delivery'?payment(order):order.approved_at?action('start','Démarrer la livraison'):action('approve','Enregistrer l’accord du client')}
+ </article>`:'<h2>'+(left.length?'Les commandes restantes sont en pause.':done.length?'Toutes les livraisons sont terminées.':'Aucune commande affectée.')+'</h2>';
+ area.innerHTML=`<section class="panel drive-panel">
+ <div class="drive-top"><button class="secondary" data-exit>← Administration</button><button class="secondary" data-refresh>Actualiser</button></div>
+ <h2>${e(tour.name)}</h2>
+ <div class="drive-total"><strong>${done.length} / ${stops.length} livrées</strong><span>Réglé · ${euros(paid)}</span></div>
+ <progress aria-label="Livraisons terminées" max="${stops.length||1}" value="${done.length}"></progress>
+ <small>Utilisez les commandes à l’arrêt.</small>
+ ${content}
+ ${left.length?'<details class="drive-list"><summary>Arrêts restants · '+left.length+'</summary>'+left.map(o=>'<button class="secondary" data-stop="'+e(o.id)+'" '+(o.held_at?'disabled':'')+'><b>'+e(o.name)+' · '+label(o)+'</b><br>'+e(o.data.address)+'</button>').join('')+'</details>':''}
+ <button class="secondary" data-others>Ajouter des commandes</button>
+ <button class="secondary" data-review>${!left.length&&done.length?'Bilan et clôture':'Gérer la tournée'}</button></section>`;
+ const find=key=>area.querySelector('[data-'+key+']');
+ find('exit').onclick=()=>go('overview',{});
+ find('others').onclick=()=>go('orders',{status:'active'});
+ find('review').onclick=()=>go('tours',{review:tour.id});
+ find('refresh').onclick=()=>go('orders',state);
+ area.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>go('orders',{...state,stop:b.dataset.stop}));
+ if(order)db.rpc('platform_stop_phone',{p_tenant:tenant,p_order:order.id}).then(number=>{
+  const link=find('call');
+  if(link&&/^\+?\d{6,15}$/.test(number)){link.href='tel:'+number;link.hidden=false}
+ }).catch(()=>{});
+ area.closest('.v1-admin').classList.add('driving');
+ const title=area.closest('.v1-admin').querySelector('h1');title.textContent='Mode conduite';title.focus();title.scrollIntoView({block:'start'});
+}
