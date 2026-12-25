@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=ed2fe1597a6dfa9e';
-import {escapeHtml as e,euros} from './experience.js?v=ed2fe1597a6dfa9e';
+import * as db from './supabase-client.js?v=514714f0a2ed5a73';
+import {escapeHtml as e,euros} from './experience.js?v=514714f0a2ed5a73';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -44,7 +44,7 @@ export function welcome(host,form,invite){
   const out=offers.querySelector('div');out.textContent='Chargement…';
   try{
    const plans=await db.rpc('platform_offers',{});
-   out.innerHTML=plans.map(p=>'<article><strong>'+(p.code==='free'?'Gratuit':'Premium')+' · '+euros(p.price)+' / mois</strong><p>'+(p.code==='free'?Number(p.products)+' produits · '+Number(p.orders)+' commandes par jour · '+Number(p.drivers)+' livreur · '+Number(p.tours)+' tournée par jour · 3 photos':'Import de produits et de tournées · 100 photos ou vidéos · 100 Mo')+'</p></article>').join('')+'<small>Sans prélèvement automatique. Activation par le gestionnaire de la plateforme.</small>';
+   out.innerHTML=plans.map(p=>'<article><strong>'+(p.code==='free'?'Gratuit':'Premium')+' · '+euros(p.price)+' / mois</strong><p>'+(p.code==='free'?Number(p.products)+' produits · '+Number(p.orders)+' commandes par jour · '+Number(p.drivers)+' livreur · '+Number(p.tours)+' tournée par jour · 3 photos':'Prévisions de stock · Affectation assistée ou automatique · Imports · 100 photos ou vidéos · 100 Mo')+'</p></article>').join('')+'<small>Sans prélèvement automatique. Activation par le gestionnaire de la plateforme.</small>';
   }catch{out.textContent='Tarifs indisponibles. Rouvrez ce panneau pour réessayer.'}
  };
 }

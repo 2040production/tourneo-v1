@@ -1,10 +1,11 @@
-import {welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=ed2fe1597a6dfa9e';
-import {tripPanel} from './trip.js?v=ed2fe1597a6dfa9e';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=ed2fe1597a6dfa9e';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=ed2fe1597a6dfa9e';
-import * as db from './supabase-client.js?v=ed2fe1597a6dfa9e';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=ed2fe1597a6dfa9e';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=ed2fe1597a6dfa9e';
+import {welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=514714f0a2ed5a73';
+import {routing,forecast} from './smart.js?v=514714f0a2ed5a73';
+import {tripPanel} from './trip.js?v=514714f0a2ed5a73';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=514714f0a2ed5a73';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=514714f0a2ed5a73';
+import * as db from './supabase-client.js?v=514714f0a2ed5a73';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=514714f0a2ed5a73';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=514714f0a2ed5a73';
 const requests=new WeakMap();
 async function submitOnce(control,p_tenant,p_action,p_data){
  const form=control.form||control;
@@ -240,12 +241,21 @@ export async function openConnected(host,notice){
     const action=button.dataset.step;
     const reason=action==='cancel'?prompt('Motif de l’annulation de '+order.name+' (250 caractères maximum)')?.trim():null;
     if(action==='cancel'&&(!reason||reason.length>250))return notice('Annulation non enregistrée.');
-    if(action==='approve'&&!confirm('Le client a bien confirmé la commande '+order.name+' ?'))return;
+    const automatic=action==='approve'&&!order.tour_id&&area.querySelector('.dispatch-board')?.dataset.strategy==='auto';
+    if(action==='approve'&&!confirm('Le client a bien confirmé la commande '+order.name+' ?'+(automatic?' Une affectation automatique sera tentée.':'')))return;
     if(action==='cancel'&&!confirm('Annuler définitivement la commande '+order.name+' ?'))return;
     button.disabled=true;
     try{
      await db.rpc('platform_order_step',{p_tenant:chosen,p_order:order.id,p_tour:order.tour_id||null,p_before:order.status,p_action:action,p_reason:reason});
-     if(area.isConnected){await dashboard(tab,chosen,ownerState);notice('Commande mise à jour.');}
+     if(area.isConnected){
+      let message='Commande mise à jour.';
+      if(automatic){
+       try{const assignment=await db.assignment(chosen,order.id);
+        message=assignment?.tour_id?'Commande validée et affectée.':'Commande validée. À affecter manuellement.'}
+       catch{message='Commande validée. Vérifiez son affectation.'}
+      }
+      await dashboard(tab,chosen,ownerState);notice(message);
+     }
     }catch(err){button.disabled=false;notice(err.message);}
    });
    area.querySelectorAll('[data-dispatch]').forEach(form=>{
@@ -270,6 +280,7 @@ export async function openConnected(host,notice){
      }catch(err){notice(err.message);select.disabled=false;select.onchange();}
     };
    });
+   if(kind==='order'&&!driving&&tenant.plan_code==='premium')routing(area,chosen,entries);
    bindSharing(area,chosen,notice);
    async function save(button,fn,args){
     if(button.disabled)return;
@@ -403,7 +414,7 @@ export async function openConnected(host,notice){
      const line=(p,k,label)=>p[k]==null?'':e(p[k])+' '+label+' · ';
      target.innerHTML='<div class="plans-grid">'+[free,premium].map(p=>{
       const paid=p.code==='premium',current=tenant.plan_code===p.code;
-      return '<section class="'+(current?'selected':'')+'"><strong>'+e(planLabel(p.code))+(current?' · Actuelle':'')+'</strong><b>'+euros(p.monthly_cents)+' / mois</b><span>'+line(p,'max_products','produits')+line(p,'max_daily_orders','commandes par jour')+(paid?'100 médias, vidéos incluses · 100 Mo':'3 photos · 10 Mo')+'</span><small>'+(p.imports_enabled?'Import de produits inclus':'Ajout manuel des produits')+'</small></section>';
+      return '<section class="'+(current?'selected':'')+'"><strong>'+e(planLabel(p.code))+(current?' · Actuelle':'')+'</strong><b>'+euros(p.monthly_cents)+' / mois</b><span>'+line(p,'max_products','produits')+line(p,'max_daily_orders','commandes par jour')+(paid?'100 médias, vidéos incluses · 100 Mo':'3 photos · 10 Mo')+'</span><small>'+(p.imports_enabled?'Import, prévisions et affectation intelligente':'Ajout manuel des produits')+'</small></section>';
      }).join('')+'</div><p>Tarifs catalogue. Pour changer de formule, contactez le gestionnaire de TOURNEO. Aucun changement automatique.</p>'+
       '<label>Commandes prévues par mois<input type="number" inputmode="numeric" min="1" max="1000000" placeholder="Ex. 150"></label><output></output>';
      const input=target.querySelector('input');
@@ -522,7 +533,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=ed2fe1597a6dfa9e');
+   const {mountEditor}=await import('./visual-editor.js?v=514714f0a2ed5a73');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -552,6 +563,7 @@ export async function openConnected(host,notice){
    await selfPay(area,chosen,notice);return;
   }
   if(tab==='stock')try{await stockPanel(area,chosen,products,()=>dashboard(tab,chosen),notice);}catch(err){notice(err.message);}
+  if(tab==='stock'&&tenant.plan_code==='premium')forecast(area,chosen);
   if(tab==='stock'&&ownerState.add&&area.isConnected){
    const first=area.querySelector('#addP input');first.focus({preventScroll:true});first.scrollIntoView({block:'center'});
   }

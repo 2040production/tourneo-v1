@@ -182,3 +182,5 @@ export async function saveMedia(base,previous,file){
 }
 
 export const orderContext=id=>pagesById('/rest/v1/platform_operations?select=id,kind,name,status,data&kind=in.(tour,driver)&tenant_id=eq.'+encodeURIComponent(id),'created_at.desc,id.desc',r=>r.id).then(rows=>rows.filter(r=>r.kind!=='order'));
+
+export const assignment=async(id,order)=>(await request('/rest/v1/platform_operations?select=tour_id&tenant_id=eq.'+encodeURIComponent(id)+'&id=eq.'+encodeURIComponent(order)+'&kind=eq.order'))[0];
