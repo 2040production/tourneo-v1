@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=648d3c550f61d8f1';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=648d3c550f61d8f1';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=648d3c550f61d8f1';
-import * as db from './supabase-client.js?v=648d3c550f61d8f1';
-import {ownerArea,planLabel} from './owner-ui.js?v=648d3c550f61d8f1';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=648d3c550f61d8f1';
+import {tripPanel} from './trip.js?v=62b83b947245993f';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=62b83b947245993f';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=62b83b947245993f';
+import * as db from './supabase-client.js?v=62b83b947245993f';
+import {ownerArea,planLabel} from './owner-ui.js?v=62b83b947245993f';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=62b83b947245993f';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -416,7 +416,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=648d3c550f61d8f1');
+   const {mountEditor}=await import('./visual-editor.js?v=62b83b947245993f');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -673,7 +673,7 @@ async function stockPanel(area,tenant,products,reload,notice){
  panel.innerHTML=`<h2>Catalogue et stock</h2>
  <div class="owner-tools"><label>Rechercher un produit<input type="search" placeholder="Nom du produit"></label>
  <label>Afficher<select id="inventory-filter"><option value="">Tous les produits</option><option value="empty">Rupture totale</option><option value="central">Dépôt vide</option><option value="unknown">Coût manquant</option><option value="loss">Vente à perte</option></select></label></div>
- <div role="status" id="inventory-summary"></div><div id="inventory-list"></div>`;
+ <section class="stock-media" data-media-quota role="status"></section><div role="status" id="inventory-summary"></div><div id="inventory-list"></div>`;
  const search=panel.querySelector('input'),filter=panel.querySelector('select');
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const summary=panel.querySelector('#inventory-summary'),list=panel.querySelector('#inventory-list');
@@ -690,7 +690,7 @@ async function stockPanel(area,tenant,products,reload,notice){
 <section class="stock-media"><strong>Photo ou vidéo</strong>
   <div class="media-preview"></div>
   <label>Choisir un fichier<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
-  <small>JPG, PNG, WebP, MP4 ou WebM · 10 Mo maximum. Fichier public par lien, même si la boutique est fermée. Prioritaire sur l’image du thème.</small>
+  <small>JPG, PNG, WebP, MP4 ou WebM · <span data-file-limit>10 Mo maximum</span>. Fichier public par lien, même si la boutique est fermée. Prioritaire sur l’image du thème.</small>
   <p role="status"></p><button type="button" disabled>Enregistrer le visuel</button><button type="button" class="secondary" hidden>Retirer le fichier</button></section>
   <button type="button" class="secondary" data-availability>${p.sold_out?'Boutique · Remettre en vente':'Boutique · Marquer épuisé'}</button><p role="status" data-availability-state></p>
   <form data-action="pricing"><label>Prix de vente (€)<input type="number" step=".01" min="0" name="price" required value="${p.price_cents/100}"></label>
@@ -715,11 +715,30 @@ async function stockPanel(area,tenant,products,reload,notice){
   });
   summary.innerHTML=count?`<p>${count} produit(s) · Dépôt et livreurs au tarif actuel</p><div class="metrics">${[['Valeur au coût',missing?null:cost],['Vente potentielle',revenue],['Marge potentielle',missing?null:revenue-cost]].map(([k,v])=>'<article class="metric"><small>'+k+'</small><strong>'+(v==null?'Inconnue':euros(v))+'</strong></article>').join('')}</div>`+(missing?'<p>Coût manquant pour '+missing+' produit(s) en stock.</p>':''):'<p>Aucun produit à afficher.</p>';
  }
+ const meter=panel.querySelector('[data-media-quota]');
+ let revision=0,quota;
+ async function refreshMedia(){
+  const rev=++revision;
+  try{
+   const u=await db.rpc('platform_media_usage',{p_tenant:tenant});
+   if(rev!==revision)return;
+   quota=u;
+   const mb=n=>fmt(Math.ceil(n/10485.76)/100);
+   const ratio=Math.max(u.bytes/u.maxBytes,u.files/u.maxFiles);
+   meter.innerHTML=`<strong>Médias · ${u.premium?'Premium':'Gratuit'}</strong>
+    <div>${u.files} / ${u.maxFiles} fichiers · ${mb(u.bytes)} / ${mb(u.maxBytes)} Mo</div>
+    <progress aria-label="Quota le plus utilisé" max="1" value="${Math.min(ratio,1)}"></progress>
+    <small>${mb(u.maxFile)} Mo par fichier · Sur 24 h, ${u.uploads}/${u.maxUploads} envois et ${mb(u.traffic)}/${mb(u.maxBytes*2)} Mo, remplacements compris.</small>
+    ${ratio>=.8?'<strong>'+(ratio>=1?'Quota atteint.':'Quota bientôt atteint.')+' '+(u.premium?'Retirez un visuel pour libérer de la place.':'Premium permet 100 fichiers et 100 Mo. Contactez votre administrateur de plateforme.')+'</strong>':''}`;
+   panel.querySelectorAll('[data-file-limit]').forEach(x=>x.textContent=mb(u.maxFile)+' Mo maximum');
+  }catch{if(rev===revision)meter.textContent='Quota indisponible. Le contrôle reste actif à l’envoi.'}
+ }
+ refreshMedia();
  search.oninput=filter.onchange=filterRows;filterRows();
  list.querySelectorAll('[data-stock]').forEach((el,i)=>{
   const p=entries[i].p,base={p_tenant:tenant,p_product:p.id};
   const action=(p_action,args={})=>db.rpc('platform_inventory',{...base,p_action,...args});
-  productMedia(el,p,base);
+  productMedia(el,p,base,()=>quota,refreshMedia);
   const toggle=el.querySelector('[data-availability]');
   toggle.onclick=async()=>{
    if(!confirm(toggle.textContent+' — '+p.name+' ? Le stock physique reste inchangé.'))return;
@@ -1949,7 +1968,7 @@ function drivingView(area,tour,records,state,payment,go,tenant){
  const title=area.closest('.v1-admin').querySelector('h1');title.textContent='Mode conduite';title.focus();title.scrollIntoView({block:'start'});
 }
 
-function productMedia(el,p,base){
+function productMedia(el,p,base,quota,refreshMedia){
  const box=el.querySelector('.stock-media'),input=box.querySelector('input'),preview=box.querySelector('.media-preview'),status=box.querySelector('[role=status]');
  const [save,remove]=box.querySelectorAll('button');
  const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'};
@@ -1982,8 +2001,8 @@ function productMedia(el,p,base){
   const file=input.files[0],version=++sequence;
   current();status.textContent='';
   if(!file)return;
-  if(!types[file.type]||!file.size||file.size>10485760){
-   input.value='';status.textContent='Choisissez un fichier valide de 10 Mo maximum.';return;
+  if(!types[file.type]||!file.size||file.size>(quota()?.maxFile??10485760)){
+   input.value='';status.textContent='Choisissez un fichier valide de '+((quota()?.maxFile??10485760)/1048576)+' Mo maximum.';return;
   }
   status.textContent='Vérification en cours…';
   const reader=new FileReader();
@@ -2000,7 +2019,7 @@ function productMedia(el,p,base){
    p.media_path=result.path;db.withMedia(p);
    status.textContent=(file?'Visuel enregistré.':'Fichier retiré.')+result.warning;
   }catch(err){status.textContent=err.status?err.message:'Enregistrement non confirmé. Actualisez avant de réessayer.'}
-  finally{input.value='';input.disabled=remove.disabled=false;current()}
+  finally{input.value='';input.disabled=remove.disabled=false;current();refreshMedia()}
  }
  save.onclick=()=>{if(input.files[0])change(input.files[0])};
  remove.onclick=()=>change(null);
