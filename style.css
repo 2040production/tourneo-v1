@@ -664,3 +664,23 @@ dialog.floral{box-sizing:border-box;padding:0;width:min(600px,96vw);max-width:96
 .floral button:focus-visible{outline:3px solid #94eeff}
 .floral button:disabled{opacity:.55}
 @media(max-width:360px){.floral .fl-head>span{display:none}.floral .fl-head{padding:10px}.floral .fl-sheet{padding:9px}}
+
+.v1-admin .signal60{border-inline-start:3px solid currentColor;background:color-mix(in srgb,currentColor 5%,transparent);padding:.8rem 1rem;border-radius:.45rem;line-height:1.55;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.v1-admin .focus60{display:grid;gap:.35rem;margin-block:.75rem}
+.v1-admin :is([data-driver-account],#operation label)[hidden]{display:none!important}
+.v1-admin :is(button,input,summary,select,a):focus-visible{outline:3px solid currentColor;outline-offset:3px}
+@media(max-width:640px){
+.v1-admin :is(.shop-access .actions,.work-grid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:.6rem}
+.v1-admin .shop-access .actions>:last-child:nth-child(odd){grid-column:1/-1}
+.v1-admin .shop-access .actions>:is(a,button):not([hidden]){display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px}
+.v1-admin :is(.debt-row,.work-tile,[data-driver-account] summary,[data-inbox] summary){min-height:48px;overflow-wrap:anywhere}
+.v1-admin :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px;min-width:0;max-width:100%}
+}
+
+.monthly61 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:650;gap:.6rem}
+.monthly61 summary::after{content:'＋'}
+.monthly61[open] summary::after{content:'−'}
+.monthly61 label{min-height:44px;margin-block:.4rem}
+.monthly61 output{display:block;margin-top:.7rem}
+.monthly61 article{min-width:0;overflow-wrap:anywhere}
+.v1-admin .work-links button{white-space:normal;overflow-wrap:anywhere;min-width:0}
