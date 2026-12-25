@@ -1,11 +1,11 @@
-import {tour as guidedVisit,portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=327bc6ca8767f007';
-import {routing,forecast} from './smart.js?v=327bc6ca8767f007';
-import {tripPanel} from './trip.js?v=327bc6ca8767f007';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=327bc6ca8767f007';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=327bc6ca8767f007';
-import * as db from './supabase-client.js?v=327bc6ca8767f007';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=327bc6ca8767f007';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=327bc6ca8767f007';
+import {tour as guidedVisit,portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=0df8cd4cf3980d13';
+import {routing,forecast} from './smart.js?v=0df8cd4cf3980d13';
+import {tripPanel} from './trip.js?v=0df8cd4cf3980d13';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=0df8cd4cf3980d13';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=0df8cd4cf3980d13';
+import * as db from './supabase-client.js?v=0df8cd4cf3980d13';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=0df8cd4cf3980d13';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=0df8cd4cf3980d13';
 const requests=new WeakMap();
 async function submitOnce(control,p_tenant,p_action,p_data){
  const form=control.form||control;
@@ -548,7 +548,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=327bc6ca8767f007');
+   const {mountEditor}=await import('./visual-editor.js?v=0df8cd4cf3980d13');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}

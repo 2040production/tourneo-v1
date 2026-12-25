@@ -631,3 +631,36 @@ dialog.visit55[open]{display:block;position:fixed;inset:0;width:100%;height:100%
 .visit-card button[hidden]{display:none}
 .visit-card button:focus-visible{outline:3px solid #8ce2ff}
 .visit-card [data-end],.visit-card [data-skip]{background:transparent;border-color:transparent;color:#c5dafa}
+
+.launch>button[data-demo]{width:100%;margin:16px 0 8px;min-height:48px;background:linear-gradient(120deg,#1d4061,#223254);border:1px solid #639eca;color:#e3f7ff}
+body:has(.floral[open]){overflow:hidden}
+dialog.floral{box-sizing:border-box;padding:0;width:min(600px,96vw);max-width:96vw;max-height:94dvh;margin:auto;border:1px solid #425578;border-radius:22px;background:#0d192d;color:#eef6ff;text-align:left;overflow:auto;overscroll-behavior:contain}
+.floral::backdrop{background:#020817cc}
+.floral .fl-head,.floral h3,.floral label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.floral .fl-head{padding:14px;background:linear-gradient(120deg,#283054,#10394b);position:sticky;top:0;z-index:2}
+.floral .fl-head>span{font-size:32px;color:#b1f8d7}
+.floral .fl-head>div{flex:1}
+.floral h2,.floral h3{margin:0;color:#f5faff;font-size:19px;line-height:1.28;outline:none}
+.floral h3{font-size:17px}
+.floral h3 span{color:#92efd3;font-size:14px}
+.floral small,.floral .fl-body>small{display:block;color:#b9c9e6;font-size:12px;line-height:1.5;letter-spacing:normal}
+.floral .fl-head small{font-size:10px;font-weight:700;letter-spacing:.06em}
+.floral .fl-body,.floral .fl-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;padding:clamp(10px,3vw,20px)}
+.floral .fl-sheet,.floral li{border:1px solid #3b5272;background:#14253d;border-radius:16px}
+.floral p,.floral aside{margin:0;font-size:15px;line-height:1.45;color:#d2e0fa}
+.floral aside{border-left:3px solid #87baff;padding-left:10px}
+.floral button,.floral select{min-height:44px;font-size:14px;margin:0;padding:8px;white-space:normal;min-width:0;width:auto}
+.floral select{font-size:16px;min-width:35%}
+.floral nav,.floral .fl-stats,.floral .fl-actions,.floral li>div{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:5px}
+.floral nav button{border:1px solid #485b7c;background:#15263e;color:#cad9f2;font-size:clamp(12px,3.6vw,15px);padding:4px}
+.floral nav [aria-pressed=true]{background:#2b4779;box-shadow:inset 0 -3px #8cd8ff;color:white}
+.floral .fl-stats>div{padding:10px 3px;border-radius:12px;text-align:center;background:#091628;color:#c1d3eb;font-size:clamp(12px,3.3vw,14px)}
+.floral b{display:block;color:#eff6ff;font-size:18px;font-variant-numeric:tabular-nums}
+.floral .fl-stats>div:last-child b{color:#8bf1cc}
+.floral ol{margin:0;padding:0;list-style:none}
+.floral li{padding:12px;margin:8px 0;font-size:14px}
+.floral li>div{margin-top:8px;color:#c0d0e7;font-size:12px}
+.floral li b{font-size:15px}
+.floral button:focus-visible{outline:3px solid #94eeff}
+.floral button:disabled{opacity:.55}
+@media(max-width:360px){.floral .fl-head>span{display:none}.floral .fl-head{padding:10px}.floral .fl-sheet{padding:9px}}

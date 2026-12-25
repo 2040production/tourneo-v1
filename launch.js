@@ -1,5 +1,6 @@
-import * as db from './supabase-client.js?v=327bc6ca8767f007';
-import {escapeHtml as e,euros} from './experience.js?v=327bc6ca8767f007';
+import {floralDemo} from './floral.js?v=0df8cd4cf3980d13';
+import * as db from './supabase-client.js?v=0df8cd4cf3980d13';
+import {escapeHtml as e,euros} from './experience.js?v=0df8cd4cf3980d13';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -23,21 +24,12 @@ export function welcome(host,form,invite){
  <p>Suivez vos commandes, votre stock et vos marges. Livrez vous-même ou organisez les tournées de votre équipe.</p>
  <div class="launch-links"><button data-join>Créer mon compte</button><button class="secondary" data-login>Connexion</button></div>
  <small>Après inscription, demandez l’ouverture de votre entreprise ou utilisez votre invitation.</small>
- <details data-demo><summary>Essayer une livraison</summary>
- <p>Démo fictive · Atelier floral</p><div role="status"></div><button></button></details>
+ <button type="button" data-demo aria-haspopup="dialog">Essayer une livraison · Sans compte →</button>
  <details data-offers><summary>Comparer Gratuit et Premium</summary><div role="status"></div></details>`;
  host.prepend(hero);
  hero.querySelector('[data-join]').onclick=()=>mode(true);
  hero.querySelector('[data-login]').onclick=()=>mode(false);
- const demo=hero.querySelector('[data-demo]'),action=demo.querySelector('button');
- const states=[['Commande reçue','2 bouquets · 48 €','Valider la commande'],['À affecter','4 bouquets en stock','Je livre moi-même'],['En livraison','2 réservés · 2 disponibles','Confirmer la livraison'],['Livrée','48 € encaissés · 2 bouquets en stock','Recommencer']];
- let step=0;
- function draw(){
-  const [name,info,label]=states[step];
-  demo.querySelector('[role=status]').innerHTML='<small>Étape '+(step+1)+' / 4</small><strong>'+name+'</strong><p>'+info+'</p>';
-  action.textContent=label;
- }
- action.onclick=()=>{step=(step+1)%states.length;draw()};draw();
+ floralDemo(hero.querySelector('[data-demo]'),()=>mode(true));
  const offers=hero.querySelector('[data-offers]');
  offers.ontoggle=async()=>{
   if(!offers.open||offers.dataset.ready)return;
