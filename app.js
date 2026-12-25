@@ -1,13 +1,1 @@
-
-import * as db from './supabase-client.js?v=d2036718ffc02ad3';
-import {openInvite,openConnected} from './connected.js?v=d2036718ffc02ad3';
-const host=document.querySelector('#content'), toast=document.querySelector('#toast');
-function notice(s){
- toast.textContent=s;toast.hidden=false;
- clearTimeout(notice.timer);notice.timer=setTimeout(()=>toast.hidden=true,4000);
-}
-try{
- await db.connect();
- if(db.captureInvite())openInvite(host,notice);
- else await openConnected(host,notice);
-}catch{host.textContent='Connexion indisponible. Actualisez la page.';}
+import*as e from"./supabase-client.js?v=fcf6221866e97972";import{openInvite as t,openConnected as n}from"./connected.js?v=fcf6221866e97972";const o=document.querySelector("#content"),i=document.querySelector("#toast");function c(e){i.textContent=e;i.hidden=false;clearTimeout(c.timer);c.timer=setTimeout(()=>i.hidden=true,4e3)}try{await e.connect();if(e.captureInvite())t(o,c);else await n(o,c)}catch{o.textContent="Connexion indisponible. Actualisez la page."}
