@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=016d5a49ae5fc66d';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=016d5a49ae5fc66d';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=016d5a49ae5fc66d';
-import * as db from './supabase-client.js?v=016d5a49ae5fc66d';
-import {ownerArea,planLabel,ownerEconomics} from './owner-ui.js?v=016d5a49ae5fc66d';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=016d5a49ae5fc66d';
+import {tripPanel} from './trip.js?v=b86f3dc5249ac9a0';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=b86f3dc5249ac9a0';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=b86f3dc5249ac9a0';
+import * as db from './supabase-client.js?v=b86f3dc5249ac9a0';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=b86f3dc5249ac9a0';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=b86f3dc5249ac9a0';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -51,7 +51,7 @@ export async function openConnected(host,notice){
   finally{delete loginForm.dataset.busy;loginForm.querySelectorAll('button').forEach(b=>b.disabled=false);}
  };
  async function dashboard(tab='overview',chosen='',ownerState={}){
-  const [tenants,operator]=await Promise.all([db.listTenants(),db.isOperator()]);
+  const [tenants,operator]=await Promise.all([db.listTenants(tab==='design'),db.isOperator()]);
   const tenant=tenants.find(t=>t.id===chosen)||tenants[0];chosen=tenant?.id||'';
   if(!operator&&!chosen){
    host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Ouvrez une boutique ou utilisez votre lien privé pour rejoindre une entreprise.</p><button>Se déconnecter</button></section>';
@@ -95,7 +95,7 @@ export async function openConnected(host,notice){
   const area=host.querySelector('#connected-area');
   if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
-   if(tab==='overview'){ownerEconomics(area,tenants,(page,filter)=>dashboard(page,chosen,{filter}).catch(err=>notice(explain(err))));ownerPushTest(area);return;}
+   if(tab==='overview'){ownerEconomics(area,tenants,(page,filter)=>dashboard(page,chosen,{filter}).catch(err=>notice(explain(err))));ownerHealth(area,tenants);ownerPushTest(area);return;}
    if(tab==='companies'||tab==='billing'){ownerArea(area,tenants,tab,state=>dashboard(tab,chosen,state),notice,ownerState);return;}
    else area.innerHTML='<section class="panel"><h2>Entreprises</h2>'+tenants.map(t=>'<div class="record"><strong>'+e(t.name)+'</strong><span class="badge">'+e(t.status)+'</span><div class="actions"><button class="secondary" data-id="'+e(t.id)+'" data-action="status">'+(t.status==='active'?'Suspendre':'Réactiver')+'</button><button class="secondary" data-id="'+e(t.id)+'" data-action="shop">Boutique '+(t.shop_enabled?'ON':'OFF')+'</button></div></div>').join('')+'</section><section class="panel"><h2>Inviter un administrateur</h2><form id="createConnected"><label>Entreprise<input name="name" required></label><label>Adresse courte<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>E-mail administrateur<input name="email" autocomplete="username" type="text" autocapitalize="none" spellcheck="false" required></label><label>Mensualité (€)<input name="monthly" type="number" min="0" step=".01" required></label><label class="check"><input name="shop" type="checkbox"> Boutique activée</label><button>Créer et inviter</button></form></section>';
    area.querySelector('#createConnected')?.addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target);try{await db.invite({name:f.get('name'),slug:f.get('slug'),email:f.get('email'),monthly:Math.round(Number(f.get('monthly'))*100),shop:f.has('shop')});await dashboard(tab);notice('Invitation envoyée.');}catch(err){notice(err.message);}});
@@ -109,11 +109,42 @@ export async function openConnected(host,notice){
   if(tab==='inbox')return inbox(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
-   const [records,myDriver,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),db.rpc('platform_my_driver',{p_tenant:chosen}),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
+   const paged=tab==='orders'&&!ownerState.drive;
+   const orderPage=state=>db.rpc('platform_orders_page',{p_tenant:chosen,p_page:state.page||0,p_status:state.status||'',p_query:state.query||'',p_route:state.route||null});
+   const context=()=>Promise.all([db.orderContext(chosen),orderPage(ownerState),db.rpc('platform_order_signal',{p_tenant:chosen})]).then(([context,page,signal])=>({context,page,signal}));
+   const [initial,myDriver,catalog,balances,reserved]=await Promise.all([paged?context():db.listOperations(chosen,false,ownerState.drive?ownerState.route:null),db.rpc('platform_my_driver',{p_tenant:chosen}),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
    const stockByProduct=new Map();
    for(const b of balances)stockByProduct.set(b.product_id,(stockByProduct.get(b.product_id)||0)+Number(b.quantity));
    for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+(stockByProduct.get(p.id)||0)))/1000;
-   for(const p of catalog)p.quantity=Math.max(0,stock(p.quantity,reserved.filter(x=>x.product_id===p.id).map(x=>x.qty)).available);
+   const held=new Map();
+   for(const x of reserved){
+    if(!held.has(x.product_id))held.set(x.product_id,[]);
+    held.get(x.product_id).push(x.qty);
+   }
+   for(const p of catalog)p.quantity=Math.max(0,stock(p.quantity,held.get(p.id)||[]).available);
+   if(!area.isConnected)return;
+   let version=0;
+   async function fetchBoard(next,focus){
+    const current=++version;
+    const panel=area.querySelector('.dispatch-board');
+    let response;
+    try{response=await orderPage(next)}catch(err){if(current!==version)return;throw err}
+    if(!area.isConnected||current!==version||!panel.isConnected)return;
+    const active=document.activeElement,restore=active===panel.querySelector('input[type=search]'),caret=restore?active.selectionStart:null;
+    Object.assign(ownerState,next);
+    await renderOperations([...initial.context,...response.rows],response,true);
+    if(restore){
+     const input=area.querySelector('input[type=search]');
+     input.focus({preventScroll:true});input.setSelectionRange(caret,caret);
+    }else if(focus){
+     const target=area.querySelector(focus);
+     target?.focus({preventScroll:true});
+     if(focus==='[data-results]')target?.scrollIntoView({block:'center'});
+    }
+   }
+   async function renderOperations(records,result,partial=false){
+   if(result)ownerState.page=Math.min(ownerState.page||0,Math.max(0,Math.ceil(result.total/25)-1));
+
    const methods={cash:'Espèces',card:'Carte',prepaid:'Déjà payé',credit:'À crédit'};
    const payment=r=>!r.lines?'':`<form data-finish="${e(r.id)}">
     <label>Stock à déduire<select name="source"><option value="">Dépôt central</option><option value="${e(records.find(t=>t.id===r.tour_id)?.data.driver||'')}" ${reserved.some(x=>x.order_id===r.id&&x.driver_id)?"selected":""}>Livreur de la tournée</option></select></label>
@@ -121,7 +152,7 @@ export async function openConnected(host,notice){
     <label>Montant réglé (€)<input type="number" inputmode="decimal" name="paid" required min="0" step="0.01" max="${r.total_cents/100}" value="${(r.total_cents/100).toFixed(2)}"></label>
     <small>Enregistre le règlement et retire les articles du stock. Aucun débit bancaire.</small>
     <button>Confirmer la livraison</button></form>`;
-   const fields=catalog.filter(p=>p.quantity>0).map(p=>`<label>${e(p.name)} · ${euros(p.price_cents)} / ${e(p.unit)}<input name="${e(p.id)}" type="number" min="0" max="${p.quantity}" step="0.001" inputmode="decimal" placeholder="Quantité"></label>`).join('');
+   const fields=partial?'':catalog.filter(p=>p.quantity>0).map(p=>`<label>${e(p.name)} · ${euros(p.price_cents)} / ${e(p.unit)}<input name="${e(p.id)}" type="number" min="0" max="${p.quantity}" step="0.001" inputmode="decimal" placeholder="Quantité"></label>`).join('');
    if(!area.isConnected)return;
    const kind={orders:'order',tours:'tour',drivers:'driver'}[tab],titles={order:'Commande',tour:'Tournée',driver:'Livreur'};
    const tours=records.filter(r=>r.kind==='tour'&&r.status==='active');
@@ -155,7 +186,9 @@ export async function openConnected(host,notice){
     const options=tours.map(t=>'<option value="'+e(t.id)+'" '+(t.id===r.tour_id?'selected':'')+'>'+e(t.name)+' · '+e(driver(t))+'</option>').join('');
     return '<article>'+info+'<p>'+(r.approved_at?'Accord client enregistré':'Accord client à confirmer')+'</p><form data-dispatch="'+e(r.id)+'"><label>Tournée<select><option value="">Non affectée</option>'+options+'</select></label><button disabled>Enregistrer l’affectation</button></form>'+next+cancel+'</article>';
    }).join('');
-   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez une tournée pour affecter les commandes. Vous pouvez livrer vous-même.</p>':'')+'</section>'+
+   const heading='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez une tournée pour affecter les commandes. Vous pouvez livrer vous-même.</p>':'')+'</section>';
+   if(partial)area.querySelector('.dispatch-board').outerHTML=heading;
+   else area.innerHTML=heading+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
     (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Qui livre ?<select name="driver" required><option value="self">Moi-même</option>'+records.filter(r=>r.kind==='driver'&&r.status==='active'&&r.id!==myDriver).map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
    if(kind==='order'&&ownerState.route&&myDriver&&tours.some(t=>t.id===ownerState.route&&t.data.driver===myDriver)){
@@ -165,7 +198,7 @@ export async function openConnected(host,notice){
    }
    if(kind==='driver')attachAccounts(area,chosen,notice,records);
    if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
-   if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice,tenant.plan_code==='premium');
+   if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice,tenant.plan_code==='premium',result,fetchBoard,()=>++version,initial.signal);
    if(kind==='tour'){
     const cards=area.querySelectorAll('.dispatch-board > article');
     entries.forEach((t,i)=>{
@@ -253,7 +286,7 @@ export async function openConnected(host,notice){
      void save(form.querySelector('button'),'platform_finish_from',{p_source:form.elements.source.value||null,p_order:order.id,p_tour:order.tour_id,p_method:method.value,p_paid:amount});
     };
    });
-   if(driving)return;
+   if(driving||partial)return;
    const create=area.querySelector('#operation');
    if(kind==='tour'){
     const driverField=create.elements.namedItem('driver'),drivers=records.filter(r=>r.kind==='driver'&&r.status==='active');
@@ -304,7 +337,8 @@ export async function openConnected(host,notice){
     }
     else void save(button,'platform_add_operation',{p_kind:kind,p_data:f});
    };
-   return;
+   }
+   return paged?renderOperations([...initial.context,...initial.page.rows],initial.page):renderOperations(initial);
   }
   if(tab==='overview'){
    area.innerHTML=`<section class="v1-work panel" aria-labelledby="work-title">
@@ -473,7 +507,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=016d5a49ae5fc66d');
+   const {mountEditor}=await import('./visual-editor.js?v=b86f3dc5249ac9a0');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -1158,16 +1192,16 @@ async function teamPanel(area,tenant,notice){
  await load();
 }
 
-function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,premium){
+function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,premium,result,fetchBoard,cancelPending,signal){
  const orders=kind==='order',panel=area.querySelector('section');
  panel.classList.add('dispatch-board');
- trackDispatch(panel,records,tenant,()=>go(orders?'orders':'tours',state));
+ trackDispatch(panel,records,tenant,()=>go(orders?'orders':'tours',state),signal);
  const allTours=records.filter(r=>r.kind==='tour'),byId=new Map(allTours.map(t=>[t.id,t]));
  const live=allTours.filter(t=>t.status==='active');
  const load=new Map();
  for(const o of records)if(o.kind==='order'&&o.tour_id&&!completed(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
- const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(load.get(t.id)||0)+' en cours</option>').join('');
- const statuses=orders?{held:'En pause',approval:'À valider',ready:'À affecter',open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
+ const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(result?.loads[t.id]??load.get(t.id)??0)+' en cours</option>').join('');
+ const statuses=orders?{held:'En pause',approval:'À valider',ready:'À affecter',open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',history:'Terminées · créées il y a plus de 90 jours',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
  const cards=[...panel.querySelectorAll(':scope > article')];
  panel.querySelector('h2').insertAdjacentHTML('afterend',`
  <button class="secondary" data-create>Ajouter une ${orders?'commande':'tournée'}</button>
@@ -1176,7 +1210,7 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,p
  ${orders?'<label>Tournée<select data-route><option value="">Toutes les tournées</option>'+choices(allTours)+'</select></label>':''}
  <p role="status" data-results></p>
  ${orders&&live.length?`<details class="bulk"><summary>Affectation groupée</summary>
- <p>Choisissez jusqu’à 100 commandes visibles. Changer les filtres efface la sélection.</p>
+ <p>Sélectionnez les commandes visibles sur cette page. Changer les filtres efface la sélection.</p>
  <label class="check"><input type="checkbox" data-all> Tout sélectionner</label>
  <label>Tournée de destination<select data-target><option value="">Choisir une tournée</option>${choices(live)}</select></label>
  <button data-apply disabled>Affecter</button></details>`:''}`);
@@ -1269,6 +1303,51 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,p
   };
  }
  search.value=state.query||'';status.value=state.status||'';if(route)route.value=state.route||'';
+ if(orders&&result){
+  const current=state.page||0,total=result.total;
+  const output=get('[data-results]');output.tabIndex=-1;
+  output.textContent=total?((current*25+1)+' – '+(current*25+entries.length)+' sur '+total+' commandes'):'Aucune commande pour ces filtres.';
+  for(const button of quick.children){
+   const key=button.dataset.filter;
+   button.setAttribute('aria-pressed',String(key===status.value));
+   button.textContent=(statuses[key]||'Toutes')+' · '+result.counts[key||'total'];
+   button.onclick=()=>{status.value=key;requestPage(0,'[data-filter="'+key+'"]')};
+  }
+  let timer;
+  const requestPage=(page,focus,delay=0)=>{
+   clearTimeout(timer);
+   cancelPending();
+   const next={...state,page,query:search.value,status:status.value,route:route.value};
+   output.textContent='Recherche en cours…';
+   for(const c of cards)c.inert=true;
+   if(bulk)bulk.inert=true;
+   const nav=get('.order-pages');if(nav)nav.inert=true;
+   panel.setAttribute('aria-busy','true');
+   timer=setTimeout(async()=>{
+    if(!panel.isConnected)return;
+    try{await fetchBoard(next,focus)}
+    catch{
+     if(!panel.isConnected)return;
+     panel.removeAttribute('aria-busy');
+     output.textContent='Chargement interrompu. ';
+     const retry=document.createElement('button');retry.textContent='Réessayer';retry.onclick=()=>requestPage(page,focus);output.append(retry);
+    }
+   },delay);
+  };
+  search.maxLength=250;
+  search.oninput=()=>requestPage(0,null,320);
+  status.onchange=()=>requestPage(0,'[data-status]');
+  route.onchange=()=>requestPage(0,'[data-route]');
+  if(total>25){
+   const nav=document.createElement('div');nav.className='order-pages';
+   nav.innerHTML='<button class="secondary" type="button">Précédent</button><span>'+(current+1)+' / '+Math.ceil(total/25)+'</span><button class="secondary" type="button">Suivant</button>';
+   const [prev,next]=nav.querySelectorAll('button');
+   prev.disabled=!current;next.disabled=(current+1)*25>=total;
+   prev.onclick=()=>requestPage(current-1,'[data-results]');next.onclick=()=>requestPage(current+1,'[data-results]');
+   panel.append(nav);
+  }
+  sync();return;
+ }
  function update(){
   const q=norm(search.value),s=status.value;
   Object.assign(state,{query:search.value,status:s,route:route?.value||''});
@@ -1369,7 +1448,7 @@ function driverBoard(box,orders,allowed,refresh){
  }
  search.oninput=filter.onchange=draw;draw();
 }
-function trackDispatch(panel,records,tenant,refresh){
+function trackDispatch(panel,records,tenant,refresh,signal){
  const region=document.createElement('div');region.className='dispatch-live';
  region.innerHTML='<small data-live></small><div data-changes role="status"></div><button hidden class="secondary">Actualiser les fiches</button>';
  panel.querySelector('h2').after(region);
@@ -1386,6 +1465,15 @@ function trackDispatch(panel,records,tenant,refresh){
   if(pending||document.hidden)return;
   pending=true;
   try{
+   if(signal){
+    const changed=await db.rpc('platform_order_signal',{p_tenant:tenant})!==signal;
+    if(!panel.isConnected)return;
+    stamp.textContent='Dernière vérification à '+new Date().toLocaleTimeString('fr-FR');
+    const text=changed?'Les commandes ont changé. Actualisez pour voir la dernière version.':'';
+    if(changes.textContent!==text)changes.textContent=text;
+    button.hidden=!changed;
+    return;
+   }
    const rows=await db.liveOrders(tenant);
    if(!panel.isConnected)return;
    const now=new Map(rows.map(r=>[r.id,r]));
@@ -2071,23 +2159,38 @@ function drivingView(area,tour,records,state,payment,go,tenant){
  const title=area.closest('.v1-admin').querySelector('h1');title.textContent='Mode conduite';title.focus();title.scrollIntoView({block:'start'});
 }
 
+async function smallerPhoto(file){
+ if(file.type!=='image/jpeg'||file.size<262144||file.size>12582912||!window.createImageBitmap)return file;
+ let bitmap;
+ try{
+  bitmap=await createImageBitmap(file);
+  const ratio=Math.min(1,1920/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+  canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.84));
+  return jpeg?.size&&jpeg.type==='image/jpeg'&&jpeg.size<file.size?jpeg:file;
+ }catch{return file}
+ finally{bitmap?.close()}
+}
 function productMedia(el,p,base,quota,refreshMedia){
  const box=el.querySelector('.stock-media'),input=box.querySelector('input'),preview=box.querySelector('.media-preview'),status=box.querySelector('[role=status]');
  const [save,remove]=box.querySelectorAll('button');
  const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'};
- let sequence=0;
+ let sequence=0,prepared=null,compressed=false;
  function show(src,video,temporary=false){
   preview.replaceChildren();
   if(!src)return;
   const node=document.createElement(video?'video':'img');
-  if(video){node.controls=true;node.playsInline=true;node.preload='metadata';node.setAttribute('aria-label',p.name)}
+  if(video){node.controls=true;node.playsInline=true;node.preload=temporary?'metadata':'none';node.setAttribute('aria-label',p.name)}
   else node.alt=p.name;
   if(temporary){
    const version=sequence;
    const finish=ok=>{
     if(version!==sequence)return;
     save.disabled=!ok;
-    status.textContent=ok?'Aperçu prêt. Enregistrez pour publier.':'Fichier illisible. Essayez un autre format.';
+    status.textContent=ok?(compressed?'Photo optimisée · '+Math.ceil(prepared.size/1024)+' Ko. Enregistrez pour publier.':'Aperçu prêt. Enregistrez pour publier.'):'Fichier illisible. Essayez un autre format.';
     if(!ok){input.value='';current()}
    };
    node[video?'onloadedmetadata':'onload']=()=>finish(true);
@@ -2100,8 +2203,14 @@ function productMedia(el,p,base,quota,refreshMedia){
   show(p.mediaUrl,/\.(mp4|webm)$/.test(p.media_path));
  }
  current();
- input.onchange=()=>{
-  const file=input.files[0],version=++sequence;
+ input.onchange=async()=>{
+  const original=input.files[0],version=++sequence;
+  prepared=null;compressed=false;
+  current();status.textContent=original?'Préparation…':'';
+  if(!original)return;
+  const file=await smallerPhoto(original);
+  if(version!==sequence)return;
+  prepared=file;compressed=file!==original;
   current();status.textContent='';
   if(!file)return;
   if(file.type.startsWith('video/')&&!quota()?.premium){
@@ -2125,8 +2234,8 @@ function productMedia(el,p,base,quota,refreshMedia){
    p.media_path=result.path;db.withMedia(p);
    status.textContent=(file?'Visuel enregistré.':'Fichier retiré.')+result.warning;
   }catch(err){status.textContent=err.status?err.message:'Enregistrement non confirmé. Actualisez avant de réessayer.'}
-  finally{input.value='';input.disabled=remove.disabled=false;current();refreshMedia()}
+  finally{prepared=null;input.value='';input.disabled=remove.disabled=false;current();refreshMedia()}
  }
- save.onclick=()=>{if(input.files[0])change(input.files[0])};
+ save.onclick=()=>{if(prepared&&input.files[0])change(prepared)};
  remove.onclick=()=>change(null);
 }

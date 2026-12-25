@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=016d5a49ae5fc66d';
-import {escapeHtml as e,euros} from './experience.js?v=016d5a49ae5fc66d';
+import * as db from './supabase-client.js?v=b86f3dc5249ac9a0';
+import {escapeHtml as e,euros} from './experience.js?v=b86f3dc5249ac9a0';
 const plans=[['free','Gratuit'],['premium','Premium']];
 const label=p=>plans.find(x=>x[0]===p)?.[1]||p;
 const options=p=>plans.map(([v,l])=>'<option value="'+v+'" '+(v===p?'selected':'')+'>'+l+'</option>').join('');
@@ -159,4 +159,61 @@ export function ownerEconomics(area,tenants,navigate){
    'Comptes payants supplémentaires nécessaires pour couvrir ces coûts · '+Math.ceil(-delta*billed.length/contribution);
   output.innerHTML='<span>Coûts estimés · '+euros(cost)+'</span><strong>Solde prévisionnel · '+euros(delta)+'</strong><span>'+result+'</span>';
  };
+}
+
+export function ownerHealth(area,tenants){
+ const names=new Map(tenants.map(t=>[t.id,t.name]));
+ const box=document.createElement('details');
+ box.className='panel health';
+ box.innerHTML=`<summary>Suivi technique et quotas</summary>
+ <p>Alertes à 70 %, 85 % et 95 % des plafonds de chaque formule.</p>
+ <button class="secondary" data-reload>Actualiser</button>
+ <div role="status"></div><div data-speed></div>
+ <details data-estimate><summary>Estimer le coût par entreprise</summary>
+ <p>Hypothèses locales pour 30 jours, hors frais fixes et téléchargements. Renseignez vos propres tarifs.</p>
+ <label>Coût pour 1 000 commandes (€)<input type="number" step="any" min="0" max="1000000" inputmode="decimal" required></label>
+ <label>Coût mensuel par Go de médias (€)<input type="number" step="any" min="0" max="1000000" inputmode="decimal" required></label></details>
+ <label>Rechercher une entreprise<input type="search" placeholder="Nom de l’entreprise"></label>
+ <div data-usage></div><button class="secondary" data-next hidden>Afficher la suite</button>`;
+ area.append(box);
+ const get=s=>box.querySelector(s),more=get('[data-next]'),search=get('input[type=search]'),status=get('[role=status]'),refresh=get('[data-reload]');
+ const mb=n=>(n/1048576).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Mo';
+ let rows=[],limit=20;
+ function render(){
+  const [orders,storage]=box.querySelectorAll('[data-estimate] input');
+  const estimate=x=>orders.validity.valid&&storage.validity.valid?'<p>Coût variable estimé · '+euros(Math.round(100*(orders.valueAsNumber*x.orders/1000+storage.valueAsNumber*x.bytes/1073741824)))+'</p>':'';
+  const list=rows.filter(x=>fold(x.name).includes(fold(search.value)));
+  more.hidden=list.length<=limit;
+  get('[data-usage]').innerHTML=list.slice(0,limit).map(x=>{
+   const level=x.pct>=95?'Critique':x.pct>=85?'Élevé':x.pct>=70?'À suivre':'Normal';
+   return `<article><strong>${e(x.name)}</strong>
+   <span class="badge" data-level="${level}">${level} · ${x.pct} % · ${x.reason}</span>
+   <p>${x.orders} commandes créées sur 30 jours · ${x.today}${x.limit!=null?' / '+x.limit:''} aujourd’hui</p>
+   <small>${x.files} / ${x.maxFiles} médias · ${mb(x.bytes)} / ${mb(x.maxBytes)}<br>Envois réservés sur 24 h · ${x.uploads} / ${x.maxUploads} · ${mb(x.traffic)} / ${mb(2*x.maxBytes)}</small>${estimate(x)}</article>`;
+  }).join('')||'<p>Aucune entreprise trouvée.</p>';
+ }
+ get('[data-estimate]').oninput=render;
+ search.oninput=()=>{limit=20;render()};
+ more.onclick=()=>{limit+=20;render()};
+ refresh.onclick=async()=>{
+  refresh.disabled=true;status.textContent='Mesure en cours…';
+  try{
+   const info=await db.rpc('platform_owner_health',{});
+   rows=info.usage.map(x=>{
+    const ratios=[['Fichiers',x.files/x.maxFiles],['Stockage',x.bytes/x.maxBytes],['Envois',x.uploads/x.maxUploads],['Volume envoyé',x.traffic/(2*x.maxBytes)]];
+    if(x.limit>0)ratios.push(['Commandes du jour',x.today/x.limit]);
+    const [reason,ratio]=ratios.sort((a,b)=>b[1]-a[1])[0];
+    return {...x,reason,pct:Math.floor(100*ratio+1e-8),name:names.get(x.id)||'Entreprise à actualiser'};
+   }).sort((a,b)=>b.pct-a.pct||b.orders-a.orders);
+   const perf=db.apiStats();
+   status.textContent=rows.filter(x=>x.pct>=70).length+' entreprise(s) à surveiller sur '+rows.length+' · '+new Date().toLocaleTimeString('fr-FR');
+   get('[data-speed]').innerHTML=`<p>Cette session · ${perf.n} requêtes API · p95 ${perf.ms} ms · ${perf.errors} erreurs · ${mb(perf.bytes)} de réponses JSON avant compression</p>
+    <details><summary>Requêtes SQL lentes</summary>
+    <small>5 moyennes les plus lentes depuis la collecte PostgreSQL, à partir de 3 appels et 100 ms.</small>
+    ${info.slow==null?'<p>Mesure indisponible.</p>':info.slow.map(x=>'<p>'+e(x.label)+' · '+Number(x.ms)+' ms · '+Number(x.calls)+' appels</p>').join('')||'<p>Aucun dépassement mesuré.</p>'}</details>`;
+   render();
+  }catch{status.textContent='Mesure indisponible. Réessayez.'}
+  finally{refresh.disabled=false}
+ };
+ box.ontoggle=()=>{if(box.open)refresh.click()};
 }
