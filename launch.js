@@ -1,5 +1,5 @@
-import * as db from './supabase-client.js?v=514714f0a2ed5a73';
-import {escapeHtml as e,euros} from './experience.js?v=514714f0a2ed5a73';
+import * as db from './supabase-client.js?v=9745d7d92eecb151';
+import {escapeHtml as e,euros} from './experience.js?v=9745d7d92eecb151';
 
 export function welcome(host,form,invite){
  const enter=form.querySelector('button'),signup=form.querySelector('[value=signup]'),password=form.elements.password;
@@ -40,11 +40,20 @@ export function welcome(host,form,invite){
  action.onclick=()=>{step=(step+1)%states.length;draw()};draw();
  const offers=hero.querySelector('[data-offers]');
  offers.ontoggle=async()=>{
-  if(!offers.open)return;
+  if(!offers.open||offers.dataset.ready)return;
   const out=offers.querySelector('div');out.textContent='Chargement…';
   try{
+   if(offers.dataset.ready)return;
    const plans=await db.rpc('platform_offers',{});
    out.innerHTML=plans.map(p=>'<article><strong>'+(p.code==='free'?'Gratuit':'Premium')+' · '+euros(p.price)+' / mois</strong><p>'+(p.code==='free'?Number(p.products)+' produits · '+Number(p.orders)+' commandes par jour · '+Number(p.drivers)+' livreur · '+Number(p.tours)+' tournée par jour · 3 photos':'Prévisions de stock · Affectation assistée ou automatique · Imports · 100 photos ou vidéos · 100 Mo')+'</p></article>').join('')+'<small>Sans prélèvement automatique. Activation par le gestionnaire de la plateforme.</small>';
+   const premium=plans.find(p=>p.code==='premium');
+   if(premium){
+    out.insertAdjacentHTML('beforeend','<label>Commandes par mois<input type="number" min="1" max="10000000" step="1" inputmode="numeric" value="100"></label><output></output>');
+    const count=out.querySelector('input');
+    count.oninput=()=>out.querySelector('output').textContent=count.value&&count.validity.valid?'Coût estimé de l’abonnement Premium par commande · '+euros(premium.price/count.valueAsNumber):'Saisissez un nombre entier positif.';
+    count.oninput();
+   }
+   offers.dataset.ready='1';
   }catch{out.textContent='Tarifs indisponibles. Rouvrez ce panneau pour réessayer.'}
  };
 }
@@ -182,4 +191,36 @@ export function support(host,tenant,owner,tab,anchor){
  panel.ontoggle=()=>{if(panel.open)load()};
  filter.onchange=()=>{page=0;load()};get('[data-reload-help]').onclick=load;
  if(personal)panel.open=true;
+}
+
+export function portfolio(anchor){
+ const panel=document.createElement('details');
+ panel.className='portfolio53';
+ panel.innerHTML='<summary>Parrainage · Mes entreprises apportées</summary><p>Le parrainage ne génère encore aucune rémunération.</p><div></div><p role="status"></p>';
+ anchor.before(panel);
+ const box=panel.querySelector('div'),msg=panel.querySelector('[role=status]');
+ let busy=false,page=0;
+ async function render(action='list',token=null,n=0){
+  if(busy)return;
+  busy=true;msg.textContent='Chargement…';
+  try{
+   const {code,items,pending}=await db.rpc('platform_portfolio',{p_action:action,p_code:token,p_page:n});
+   page=n;
+   const link=location.origin+location.pathname+'#apport='+code;
+   box.innerHTML=(pending?'<p>Invitation acceptée pour votre première entreprise.</p><button data-a="cancel">Retirer mon accord</button>':'')+
+    (code?'<label>Mon lien<input readonly value="'+e(link)+'"></label><button data-a="copy">Copier le lien</button><button class="secondary" data-a="revoke">Révoquer le lien</button>':'<button data-a="create">Créer mon lien</button>')+
+    '<h3>Entreprises ouvertes</h3>'+(items.slice(0,20).map(i=>'<article><strong>'+e(i.name)+'</strong><p>'+e(i.state)+'</p><small>'+(i.last_paid?'Dernière période confirmée · '+e(i.last_paid.split('-').reverse().join('/')):'Aucun paiement confirmé')+'</small></article>').join('')||'<p>Aucune entreprise sur cette page.</p>')+
+    (page?'<button data-a="prev">Précédent</button>':'')+(items.length>20?'<button data-a="next">Suivant</button>':'');
+   msg.textContent=action==='list'?'':'Mise à jour enregistrée.';
+   box.onclick=async ev=>{
+    const a=ev.target.dataset.a;if(!a||busy)return;
+    if(a==='copy'){
+     try{await navigator.clipboard.writeText(link);msg.textContent='Lien copié.'}
+     catch{box.querySelector('input').select();msg.textContent='Sélectionnez Copier.'}
+    }else if(a==='next'||a==='prev')render('list',null,page+(a==='next'?1:-1));
+    else if(a!=='revoke'||confirm('Désactiver ce lien ? Les parrainages déjà acceptés seront conservés.'))render(a,code);
+   };
+  }catch{msg.textContent='Impossible de charger le portefeuille. Fermez puis rouvrez pour réessayer.'}finally{busy=false}
+ }
+ panel.ontoggle=()=>{if(panel.open)render()};
 }

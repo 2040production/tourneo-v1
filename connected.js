@@ -1,11 +1,11 @@
-import {welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=514714f0a2ed5a73';
-import {routing,forecast} from './smart.js?v=514714f0a2ed5a73';
-import {tripPanel} from './trip.js?v=514714f0a2ed5a73';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=514714f0a2ed5a73';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=514714f0a2ed5a73';
-import * as db from './supabase-client.js?v=514714f0a2ed5a73';
-import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=514714f0a2ed5a73';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=514714f0a2ed5a73';
+import {portfolio,welcome,watchNetwork,drafts,support,startGuide} from './launch.js?v=9745d7d92eecb151';
+import {routing,forecast} from './smart.js?v=9745d7d92eecb151';
+import {tripPanel} from './trip.js?v=9745d7d92eecb151';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=9745d7d92eecb151';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=9745d7d92eecb151';
+import * as db from './supabase-client.js?v=9745d7d92eecb151';
+import {ownerArea,planLabel,ownerEconomics,ownerHealth} from './owner-ui.js?v=9745d7d92eecb151';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9745d7d92eecb151';
 const requests=new WeakMap();
 async function submitOnce(control,p_tenant,p_action,p_data){
  const form=control.form||control;
@@ -42,6 +42,11 @@ export async function openConnected(host,notice){
  }
  loginForm.insertAdjacentHTML('beforeend','<button value="signup" class="secondary">Créer mon compte</button><p role="status"></p>');
  welcome(host,loginForm,invitation);
+ const sponsor=params.get('apport');
+ if(!invitation&&/^[a-f0-9-]{36}$/.test(sponsor)){
+  history.replaceState(null,'',location.pathname);
+  loginForm.insertAdjacentHTML('afterbegin','<label class="check"><input type="checkbox" name="sponsor"> Accepter le parrainage de ma première entreprise. Le parrain verra son nom, la situation des échéances et la dernière période confirmée. Accord révocable avant ouverture.</label>');
+ }
  loginForm.onsubmit=async ev=>{
   ev.preventDefault();
   if(loginForm.dataset.busy)return;
@@ -49,6 +54,10 @@ export async function openConnected(host,notice){
   loginForm.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
    if(!await db.authenticate(loginForm,ev.submitter?.value==='signup',loginForm.querySelector('[role=status]')))return;
+   if(loginForm.elements.sponsor?.checked){
+    try{await db.rpc('platform_portfolio',{p_action:'join',p_code:sponsor,p_page:0})}
+    catch(err){db.logout();loginForm.querySelector('[role=status]').textContent=err.message+' Décochez la case pour continuer sans parrainage.';return}
+   }
    if(invitation){
     const accept=p_confirm=>db.rpc(team?'platform_join_team':'platform_accept_invite',{p_token:invitation,p_confirm});
     const info=await accept(false);
@@ -65,7 +74,7 @@ export async function openConnected(host,notice){
   if(!operator&&!chosen){
    host.innerHTML='<section class="panel"><h2>Compte connecté</h2><p>Ouvrez une boutique ou utilisez votre lien privé pour rejoindre une entreprise.</p><button>Se déconnecter</button></section>';
    const leave=host.querySelector('button');leave.onclick=()=>{db.logout();openConnected(host,notice);};
-   support(host,null,false,'overview',leave);
+   support(host,null,false,'overview',leave);portfolio(leave);
    return;
   }
   const staff=!operator&&chosen&&(await db.ownRole(chosen))!=='admin';
@@ -73,12 +82,16 @@ export async function openConnected(host,notice){
   if(!items.some(x=>x[0]===tab))tab=items[0][0];
   clearInterval(openConnected.timer);
   if(!operator&&chosen){
-   openConnected.timer=setInterval(async()=>{
-    try{const current=await db.listTenants();if(!current.some(t=>t.id===chosen&&t.status==='active')){
+   let checking=false;
+   const monitor=openConnected.timer=setInterval(async()=>{
+    if(checking)return;
+    checking=true;
+    try{const current=await db.tenantStatus(chosen);if(openConnected.timer!==monitor)return;
+    if(!current.some(t=>t.id===chosen&&t.status==='active')){
      if(!host.querySelector('#leave'))host.innerHTML='<section class="panel"><h2>Accès suspendu</h2><p>Contacte le propriétaire de la plateforme.</p><button id="leave">Retour à la connexion</button></section>';
      host.querySelector('#leave').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
     }else if(host.querySelector('#leave')){await dashboard('overview',chosen);}
-    }catch{/* Keep the current view during a temporary network outage. */}
+    }catch{/* Retry next tick. */}finally{checking=false}
    },15000);
   }
   const admin=!operator&&!staff;
@@ -106,7 +119,7 @@ export async function openConnected(host,notice){
   const assistance=document.createElement('div');
   assistance.className='assist-tools';
   area.before(assistance);
-  support(assistance,operator?null:chosen,operator,tab);
+  support(assistance,operator?null:chosen,operator,tab);portfolio(host.querySelector('#logout'));
   if(!operator&&!staff&&chosen)debtAlerts(host,chosen,notice);
   if(operator){
    if(tab==='overview'){ownerEconomics(area,tenants,(page,filter)=>dashboard(page,chosen,{filter}).catch(err=>notice(explain(err))));ownerHealth(area,tenants);ownerPushTest(area);return;}
@@ -533,7 +546,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=514714f0a2ed5a73');
+   const {mountEditor}=await import('./visual-editor.js?v=9745d7d92eecb151');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
