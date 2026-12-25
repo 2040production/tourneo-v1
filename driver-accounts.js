@@ -1,6 +1,6 @@
-import * as db from './supabase-client.js?v=e3de34de7ecb9a55';
-import {escapeHtml as e,euros} from './experience.js?v=e3de34de7ecb9a55';
-import {cents,stock,explain} from './core/tourneo.js?v=e3de34de7ecb9a55';
+import * as db from './supabase-client.js?v=21055f58a802e08c';
+import {escapeHtml as e,euros} from './experience.js?v=21055f58a802e08c';
+import {cents,stock,explain} from './core/tourneo.js?v=21055f58a802e08c';
 const labels={salary:'Salaire mensuel',bonus:'Prime',payment:'Paiement hors caisse',cash_pay:'Paiement depuis la caisse du livreur',deduction:'Régularisation à déduire',opening:'Solde initial de caisse',handover:'Remise au commerce',correction:'Correction de caisse (+ ou −)',receipt:'Livraison en espèces'};
 export function accountSummary(data){
  return '<div class="metrics">'+(data.cash==null?'':'<article class="metric"><small>Caisse</small><strong>'+euros(data.cash)+'</strong></article>')+

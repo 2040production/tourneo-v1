@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=e3de34de7ecb9a55';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=e3de34de7ecb9a55';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=e3de34de7ecb9a55';
-import * as db from './supabase-client.js?v=e3de34de7ecb9a55';
-import {ownerArea,planLabel} from './owner-ui.js?v=e3de34de7ecb9a55';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=e3de34de7ecb9a55';
+import {tripPanel} from './trip.js?v=21055f58a802e08c';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=21055f58a802e08c';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=21055f58a802e08c';
+import * as db from './supabase-client.js?v=21055f58a802e08c';
+import {ownerArea,planLabel} from './owner-ui.js?v=21055f58a802e08c';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=21055f58a802e08c';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -340,7 +340,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=e3de34de7ecb9a55');
+   const {mountEditor}=await import('./visual-editor.js?v=21055f58a802e08c');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -353,6 +353,7 @@ export async function openConnected(host,notice){
    if(!field.name)continue;
    const link=field.name.match(/^(navigation|footerLinks)-(label|url)-(\d+)$/);
    if(link)field.value=data[link[1]]?.[Number(link[3])]?.[link[2]]||'';
+   else if(field.name.startsWith('offer:'))field.value=data.offers?.[field.name.slice(6)]/100||'';
    else if(field.name.startsWith('image:'))field.value=data.productImages?.[field.name.slice(6)]||'';
    else if(field.type==='checkbox')field.checked=Boolean(data[field.name]);
    else if(Object.hasOwn(data,field.name))field.value=data[field.name];
@@ -1229,13 +1230,20 @@ function shopAdmin(area,tenant,notice){
  const url=location.origin+location.pathname+'?boutique='+encodeURIComponent(tenant.slug);
  area.insertAdjacentHTML('afterbegin',`<section class="panel shop-access"><h2>Boutique publique</h2>
  <label>Lien à partager<input readonly value="${e(url)}"></label>
- <div class="actions"><button class="secondary" data-copy>Copier le lien</button><a href="${e(url)}" target="_blank" rel="noopener noreferrer">Voir la boutique ↗</a></div>
+ <div class="actions"><button type="button" data-share-shop hidden>Partager</button><button type="button" class="secondary" data-copy>Copier le lien</button><a href="${e(url)}" target="_blank" rel="noopener noreferrer">Voir la boutique ↗</a></div>
  <label class="check"><input type="checkbox" data-enable> Accepter les commandes depuis la boutique</label>
  <small>Les demandes apparaissent dans Commandes, en attente d’accord. Aucun paiement en ligne ni réservation de stock. Le panier indique les prix même si le catalogue les masque.</small></section>`);
  const box=area.querySelector('.shop-access'),enabled=box.querySelector('[data-enable]');
  loyaltySettings(box,tenant,notice);
  enabled.checked=tenant.web_orders===true;
- box.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(url);notice('Lien copié.');}catch{box.querySelector('input').select();}};
+ const share=box.querySelector('[data-share-shop]'),copy=box.querySelector('[data-copy]'),link=box.querySelector('input[readonly]');
+ const message=document.createElement('small');message.setAttribute('role','status');copy.parentNode.after(message);
+ link.onclick=()=>link.select();
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);message.textContent='Lien de la boutique copié.';}catch{link.focus();link.select();message.textContent='Lien sélectionné. Utilisez Copier dans le menu de votre appareil.';}};
+ if(typeof navigator.share==='function'){
+  share.hidden=false;
+  share.onclick=async()=>{try{await navigator.share({title:tenant.name,url});}catch(err){if(err.name!=='AbortError')message.textContent='Partage indisponible. Utilisez Copier le lien.';}};
+ }
  enabled.onchange=async()=>{
   const value=enabled.checked;enabled.disabled=true;
   try{await db.rpc('platform_shop_switch',{p_tenant:tenant.id,p_enabled:value});tenant.web_orders=value;notice(value?'Commandes en ligne activées.':'Commandes en ligne désactivées.');}
@@ -1271,26 +1279,39 @@ async function publicStore(host,slug,notice){
   form.querySelector('[data-total]').textContent='Total · '+price;
   host.querySelectorAll('[data-buy]').forEach(btn=>{
    const p=products.get(btn.dataset.buy),qty=cart.get(p.id)||0;
+   btn.setAttribute('aria-label',(qty?'Ajouter encore · ':'Ajouter · ')+p.name+(qty?' · '+qty/1000+' dans le panier':''));
    btn.disabled=qty>=max(p)||(!qty&&cart.size>=50);
    btn.textContent=qty?'Ajouté · '+(qty/1000).toLocaleString('fr-FR')+' '+p.unit:'Ajouter';
   });
  }
  host.querySelectorAll('.shop-product').forEach(card=>{
   const p=products.get(card.dataset.productId);if(!p)return;
-  if(p.sold_out)return;
+  if(p.sold_out||max(p)<=0){
+   const label=document.createElement('span');label.className='shop-empty';label.textContent='Épuisé';card.append(label);return;
+  }
   const btn=document.createElement('button');btn.dataset.buy=p.id;
   btn.onclick=()=>{cart.set(p.id,Math.min(max(p),(cart.get(p.id)||0)+1000));update();};
   card.append(btn);
  });
+ bar.setAttribute('aria-live','polite');update();
  function draw(){
   form.querySelector('[data-items]').innerHTML=[...cart].map(([id,q])=>{
    const p=products.get(id);
    return `<div class="basket-line"><label>${e(p.name)} · ${euros(p.price)} / ${e(p.unit)}
    <input type="number" inputmode="decimal" min="${p.price>0?Math.ceil(500/p.price)/1000:0.001}" step="0.001" max="${Number(p.quantity)}" required data-qty="${e(id)}" value="${q/1000}"></label>
-   <button type="button" class="secondary" data-remove="${e(id)}">Retirer</button></div>`;
+   <div class="qty-tools"><button type="button" class="secondary" aria-label="Diminuer ${e(p.name)}" data-delta="-1">−</button><button type="button" class="secondary" aria-label="Augmenter ${e(p.name)}" data-delta="1">+</button></div>
+   <button type="button" class="secondary" data-remove="${e(id)}" aria-label="Retirer ${e(p.name)}">Retirer</button><strong data-subtotal>${euros(Math.round(p.price*q/1000))}</strong></div>`;
   }).join('');
   form.querySelectorAll('[data-qty]').forEach(input=>input.oninput=()=>{
-   if(input.validity.valid){cart.set(input.dataset.qty,Math.round(input.valueAsNumber*1000));update();}
+   const line=input.closest('.basket-line'),p=products.get(input.dataset.qty);
+   if(input.validity.valid){const q=Math.round(input.valueAsNumber*1000);cart.set(p.id,q);update();line.querySelector('[data-subtotal]').textContent=euros(Math.round(p.price*q/1000));}
+   else line.querySelector('[data-subtotal]').textContent='—';
+  });
+  form.querySelectorAll('[data-delta]').forEach(b=>b.onclick=()=>{
+   const input=b.closest('.basket-line').querySelector('input');
+   if(b.dataset.delta==='-1'&&input.valueAsNumber<=1){input.closest('.basket-line').querySelector('[data-remove]').click();return;}
+   input.value=Math.min(Number(input.max),Math.max(Number(b.dataset.delta)<0?1:Number(input.min),Math.round(((input.valueAsNumber||0)+Number(b.dataset.delta))*1000)/1000));
+   input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   form.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
    cart.delete(btn.dataset.remove);draw();if(!cart.size)dialog.close();

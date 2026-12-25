@@ -26,6 +26,7 @@ export function normalizeSettings(input={}){
  if(input.productImages && typeof input.productImages==='object' && !Array.isArray(input.productImages)){
   s.productImages=Object.fromEntries(Object.entries(input.productImages).slice(0,100).filter(([id,url])=>/^[a-zA-Z0-9-]{1,80}$/.test(id)&&typeof url==='string'&&/^https:\/\/[^\s<>"']{1,1000}$/i.test(url)));
  }
+ s.offers=Object.fromEntries(Object.entries(input.offers||{}).filter(([id,v])=>/^[a-zA-Z0-9-]{1,80}$/.test(id)&&Number.isSafeInteger(v)&&v>0));
  return s;
 }
 export const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,10 +49,10 @@ export function tabs(items,current){
 }
 export const sectionTypes={"hero":"Bannière d’accueil","catalog":"Catalogue","text":"Texte enrichi","image":"Image avec texte","announcement":"Bandeau d’annonce","featured":"Produits en vedette","faq":"Questions fréquentes","divider":"Séparateur","video":"Vidéo","quote":"Citation","columns":"Colonnes de contenu","gallery":"Galerie","collection":"Collection de produits","accordion":"Accordéon","button":"Bouton avec lien"};
 export function defaultSections(){
- return ['hero','catalog'].map(type=>({id:type,type,visible:true,title:'',body:'',image:'',align:'left',tone:'theme',columns:'auto'}));
+ return ['hero','catalog'].map(type=>({id:type,type,visible:true,mobileVisible:true,spacing:'normal',title:'',body:'',image:'',align:'left',tone:'theme',columns:'auto'}));
 }
 export function normalizeSections(input){
- if(!Array.isArray(input))return defaultSections();
+ if(!Array.isArray(input))input=defaultSections();
  const seen=new Set();
  return input.slice(0,30).filter(x=>x&&Object.hasOwn(sectionTypes,x.type)&&typeof x.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(x.id)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>({
   id:x.id,type:x.type,visible:x.visible!==false,title:String(x.title||'').slice(0,120),body:String(x.body||'').slice(0,1500),
@@ -78,11 +79,18 @@ export function storefront(name,products,raw,sections){
  const css=['accent','background','surface','text','buttonColor','mutedColor'].map(k=>'--shop-'+k+':'+s[k]).join(';');
  const hero=s.hero==='image'&&s.heroImage?'image':s.hero==='minimal'?'minimal':'gradient';
  const blocks=normalizeSections(sections);
- const catalog=(list,title,subtitle='')=>'<div class="shop-section-title"><span class="shop-kicker">CATALOGUE</span><h2>'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div><div class="shop-products '+s.layout+'">'+(list.length?list.map(p=>'<article class="shop-product" data-product-id="'+e(p.id)+'" data-product-name="'+e(p.name.toLowerCase())+'">'+(s.productImages[p.id]?'<img class="product-image" src="'+e(s.productImages[p.id])+'" alt="">':'<span class="product-symbol">'+icon('box')+'</span>')+'<div><h3>'+e(p.name)+'</h3><small>'+e(p.unit)+(p.sold_out?' · Épuisé':s.showAvailability?' · '+(Number(p.quantity??1)>0?'Disponible':'Indisponible'):'')+'</small></div>'+(s.showPrices?'<b>'+euros(p.price??p.price_cents)+'</b>':'')+'</article>').join(''):'<p>Aucun produit pour le moment.</p>')+'</div>';
+ const offer=p=>s.showPrices&&!p.sold_out&&s.offers[p.id]>(p.price??p.price_cents);
+ const pricing=p=>{
+  const price=p.price??p.price_cents,old=s.offers[p.id];
+  if(!s.showPrices)return '';
+  return '<div class="shop-price"><b>'+euros(price)+'</b>'+(offer(p)?'<del aria-label="Ancien prix">'+euros(old)+'</del>':'')+'</div>';
+ };
+ const catalog=(list,title,subtitle='')=>'<div class="shop-section-title"><span class="shop-kicker">CATALOGUE</span><h2>'+e(title)+'</h2>'+(subtitle?'<p>'+e(subtitle)+'</p>':'')+'</div><div class="shop-products '+s.layout+'">'+(list.length?list.map(p=>'<article class="shop-product" data-product-id="'+e(p.id)+'" data-product-name="'+e(p.name.toLowerCase())+'">'+(offer(p)?'<span class="offer-tag">Promo · −'+euros(s.offers[p.id]-(p.price??p.price_cents))+'</span>':'')+(s.productImages[p.id]?'<img class="product-image" src="'+e(s.productImages[p.id])+'" alt="">':'<span class="product-symbol">'+icon('box')+'</span>')+'<div><h3>'+e(p.name)+'</h3><small>'+e(p.unit)+(p.sold_out?' · Épuisé':s.showAvailability?' · '+(Number(p.quantity??1)>0?'Disponible':'Indisponible'):'')+'</small></div>'+pricing(p)+'</article>').join(''):'<p>Aucun produit pour le moment.</p>')+'</div>';
+ const first=blocks.find(b=>b.visible&&b.mobileVisible&&['catalog','collection','featured'].includes(b.type));
  const render=b=>{
   const title=b.title||'',body=b.body||'';
   const cta=b.link&&b.linkLabel?'<a class="shop-cta" href="'+e(b.link)+'">'+e(b.linkLabel)+'</a>':'';
-  if(b.type==='hero')return '<div class="shop-hero '+hero+' tone-'+s.heroTone+'">'+(hero==='image'?'<img class="hero-image" src="'+e(s.heroImage)+'" alt="">':'')+'<div class="hero-copy"><span class="shop-kicker">BOUTIQUE</span><h2>'+e(title||s.tagline||name)+'</h2>'+(s.showIntro&&s.intro?'<p>'+e(body||s.intro)+'</p>':'')+cta+'</div></div>';
+  if(b.type==='hero')return '<div class="shop-hero '+hero+' tone-'+s.heroTone+'">'+(hero==='image'?'<img class="hero-image" src="'+e(s.heroImage)+'" alt="">':'')+'<div class="hero-copy"><span class="shop-kicker">BOUTIQUE</span><h2>'+e(title||s.tagline||name)+'</h2>'+(s.showIntro&&s.intro?'<p>'+e(body||s.intro)+'</p>':'')+(cta||(first?'<a class="shop-cta" href="#'+e(first.id)+'">Voir les produits ↓</a>':''))+'</div></div>';
   if(b.type==='catalog'||b.type==='featured'||b.type==='collection')return catalog(['featured','collection'].includes(b.type)&&b.productIds.length?products.filter(p=>b.productIds.includes(p.id)):products,title||(b.type==='featured'?'En vedette':s.sectionTitle||'Nos produits'),body||s.catalogSubtitle);
   if(b.type==='announcement')return '<div class="shop-banner">'+e(body||title||s.announcement)+'</div>';
   if(b.type==='video')return '<div class="shop-content">'+(b.video?'<video controls playsinline preload="none" src="'+e(b.video)+'"></video>':'')+'<h2>'+e(title)+'</h2>'+cta+'</div>';
@@ -113,7 +121,14 @@ export function wireStorefront(container){
  container.querySelectorAll('.shop-search input').forEach(input=>{
   input.oninput=()=>{
    const q=input.value.trim().toLocaleLowerCase();
-   input.closest('.storefront').querySelectorAll('[data-product-name]').forEach(p=>p.hidden=!p.dataset.productName.includes(q));
+   const root=input.closest('.storefront');
+   root.querySelectorAll('[data-product-name]').forEach(p=>p.hidden=!p.dataset.productName.includes(q));
+   root.querySelectorAll('.shop-products').forEach(group=>{
+    let msg=group.querySelector('.no-results');
+    if(!msg){msg=document.createElement('p');msg.className='no-results';msg.setAttribute('role','status');group.append(msg)}
+    msg.textContent=q&&group.querySelector('[data-product-name]')&&!group.querySelector('[data-product-name]:not([hidden])')?'Aucun produit trouvé.':'';
+    msg.hidden=!msg.textContent;
+   });
   };
  });
 }
@@ -149,12 +164,14 @@ export function settingsForm(raw,products=[]){
  '<details class="panel"><summary>Menus et liens</summary>'+
  ['navigation','footerLinks'].map((key)=>'<fieldset><legend>'+(key==='navigation'?'Menu principal':'Liens de pied de page')+'</legend>'+
  Array.from({length:8},(_,i)=>'<div class="link-fields"><label>Libellé '+(i+1)+'<input name="'+key+'-label-'+i+'" value="'+e(s[key][i]?.label||'')+'"></label><label>Adresse HTTPS ou ancre<input name="'+key+'-url-'+i+'" value="'+e(s[key][i]?.url||'')+'"></label></div>').join('')+'</fieldset>').join('')+'</details>'+
+ '<details class="panel"><summary>Promotions</summary><p>Le prix de vente du catalogue reste le prix facturé. Pour afficher une réduction, indiquez un ancien prix supérieur au prix actuel. Effacez-le pour retirer le badge.</p>'+products.map(p=>'<label>'+e(p.name)+' · '+euros(p.price_cents??p.price)+' · Ancien prix (€)<input type="number" step="0.01" min="0" inputmode="decimal" name="offer:'+e(p.id)+'" value="'+(s.offers[p.id]?s.offers[p.id]/100:'')+'"></label>').join('')+'</details>'+
  '<details class="panel"><summary>Images des produits</summary>'+products.map(p=>'<label>'+e(p.name)+'<input type="url" name="image:'+e(p.id)+'" value="'+e(s.productImages[p.id]||'')+'" placeholder="https://…"></label>').join('')+'</details><div class="form-actions"><button type="button" class="secondary" id="reset-settings">Réinitialiser les champs</button></div></form>';
 }
 export function readSettings(form){
  const f=new FormData(form),data=Object.fromEntries(f);
  for(const k of flags)data[k]=f.has(k);
  for(const key of ['navigation','footerLinks'])data[key]=Array.from({length:8},(_,i)=>({label:f.get(key+'-label-'+i)||'',url:f.get(key+'-url-'+i)||''})).filter(x=>x.label&&x.url);
+ data.offers=Object.fromEntries([...f.entries()].filter(([k,v])=>k.startsWith('offer:')&&v).map(([k,v])=>[k.slice(6),Math.round(Number(v)*100)]));
  data.productImages=Object.fromEntries([...f.entries()].filter(([k,v])=>k.startsWith('image:')&&v).map(([k,v])=>[k.slice(6),v]));
  return normalizeSettings(data);
 }
