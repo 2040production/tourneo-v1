@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=21055f58a802e08c';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=21055f58a802e08c';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=21055f58a802e08c';
-import * as db from './supabase-client.js?v=21055f58a802e08c';
-import {ownerArea,planLabel} from './owner-ui.js?v=21055f58a802e08c';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=21055f58a802e08c';
+import {tripPanel} from './trip.js?v=1d075a587cdaff35';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=1d075a587cdaff35';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=1d075a587cdaff35';
+import * as db from './supabase-client.js?v=1d075a587cdaff35';
+import {ownerArea,planLabel} from './owner-ui.js?v=1d075a587cdaff35';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=1d075a587cdaff35';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -109,7 +109,7 @@ export async function openConnected(host,notice){
   if(tab==='inbox')return inbox(area,chosen,notice);
   if(tab==='ledger')return ledger(area,chosen,notice,ownerState);
   if(['orders','tours','drivers'].includes(tab)){
-   const [records,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
+   const [records,myDriver,catalog,balances,reserved]=await Promise.all([db.listOperations(chosen),db.rpc('platform_my_driver',{p_tenant:chosen}),tab==='orders'?db.listProducts(chosen):[],tab==='orders'?db.driverStock(chosen):[],tab==='orders'?db.rpc('platform_reservations',{p_tenant:chosen}):[]]);
    for(const p of catalog)p.quantity=Math.round(1000*(Number(p.quantity)+balances.filter(b=>b.product_id===p.id).reduce((n,b)=>n+Number(b.quantity),0)))/1000;
    for(const p of catalog)p.quantity=Math.max(0,stock(p.quantity,reserved.filter(x=>x.product_id===p.id).map(x=>x.qty)).available);
    const methods={cash:'Espèces',card:'Carte',prepaid:'Déjà payé',credit:'À crédit'};
@@ -123,10 +123,10 @@ export async function openConnected(host,notice){
    if(!area.isConnected)return;
    const kind={orders:'order',tours:'tour',drivers:'driver'}[tab],titles={order:'Commande',tour:'Tournée',driver:'Livreur'};
    const tours=records.filter(r=>r.kind==='tour'&&r.status==='active');
-   const driver=t=>records.find(d=>d.kind==='driver'&&d.id===t.data.driver)?.name||'Livreur indisponible';
+   const driver=t=>myDriver&&t.data.driver===myDriver?'Moi-même':records.find(d=>d.kind==='driver'&&d.id===t.data.driver)?.name||'Livreur indisponible';
    const entries=records.filter(r=>r.kind===kind);
    const rows=entries.map(r=>{
-    const title='<strong>'+e(r.name)+'</strong>'+(kind==='driver'?'':access(r));
+    const title='<strong>'+e(r.id===myDriver?'Moi-même · '+r.name:r.name)+'</strong>'+(kind==='driver'?'':access(r));
     if(kind==='tour'){
      const position=o=>Number(o.route_position)||Infinity;
      const list=records.filter(o=>o.kind==='order'&&o.tour_id===r.id&&o.status!=='cancelled').sort((a,b)=>position(a)-position(b));
@@ -148,9 +148,14 @@ export async function openConnected(host,notice){
     const options=tours.map(t=>'<option value="'+e(t.id)+'" '+(t.id===r.tour_id?'selected':'')+'>'+e(t.name)+' · '+e(driver(t))+'</option>').join('');
     return '<article>'+info+'<p>'+(r.approved_at?'Accord client enregistré':'Accord client à confirmer')+'</p><form data-dispatch="'+e(r.id)+'"><label>Tournée<select><option value="">Non affectée</option>'+options+'</select></label><button disabled>Enregistrer l’affectation</button></form>'+next+cancel+'</article>';
    }).join('');
-   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez un livreur puis une tournée pour affecter les commandes.</p>':'')+'</section>'+
+   area.innerHTML='<section class="panel"><h2>'+titles[kind]+'s</h2>'+rows+(kind==='order'&&!tours.length?'<p>Créez une tournée pour affecter les commandes. Vous pouvez livrer vous-même.</p>':'')+'</section>'+
     '<section class="panel"><h2>Ajouter · '+titles[kind]+'</h2><form id="operation"><label>Nom ou référence<input name="name" required maxlength="200"></label>'+
-    (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Livreur<select name="driver" required>'+records.filter(r=>r.kind==='driver'&&r.status==='active').map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+    (kind==='order'?'<label>Adresse<input name="address" required maxlength="250"></label>'+(fields||'<p>Ajoutez des produits disponibles dans Stock.</p>')+'<output></output>':kind==='tour'?'<label>Qui livre ?<select name="driver" required><option value="self">Moi-même</option>'+records.filter(r=>r.kind==='driver'&&r.status==='active'&&r.id!==myDriver).map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label>':'')+'<button>Enregistrer</button></form></section>';
+   if(kind==='order'&&ownerState.route&&myDriver&&tours.some(t=>t.id===ownerState.route&&t.data.driver===myDriver)){
+    const add=document.createElement('button');add.className='secondary';add.textContent='Ajouter des commandes à ma tournée';
+    add.onclick=()=>dashboard('orders',chosen,{status:'active'}).catch(err=>notice(err.message));
+    area.querySelector('h2').before(add);
+   }
    if(kind==='driver')attachAccounts(area,chosen,notice,records);
    if(kind==='tour'&&tenant.plan_code==='premium')routeImport(area,records,chosen,notice,()=>dashboard(tab,chosen));
    if(kind!=='driver')dispatchTools(area,kind,entries,records,driver,chosen,ownerState,(page,state)=>dashboard(page,chosen,state).catch(err=>notice(err.message)),notice,tenant.plan_code==='premium');
@@ -170,6 +175,13 @@ export async function openConnected(host,notice){
    area.querySelectorAll('[data-dispatch]').forEach(form=>{
     const order=entries.find(o=>o.id===form.dataset.dispatch);
     const select=form.querySelector('select'),button=form.querySelector('button');
+    const mine=tours.filter(t=>myDriver&&t.data.driver===myDriver);
+    if(!order.tour_id&&mine.length===1){
+     const quick=document.createElement('button');quick.type='button';quick.className='secondary';quick.dataset.addMine=mine[0].id;
+     quick.textContent='Ajouter à ma tournée · '+mine[0].name;
+     form.prepend(quick);
+     quick.onclick=()=>{if(select.disabled)return;select.value=mine[0].id;select.onchange();form.requestSubmit(button)};
+    }
     select.onchange=()=>{button.disabled=select.value===(order.tour_id||'');};
     form.onsubmit=async ev=>{
      ev.preventDefault();
@@ -212,6 +224,31 @@ export async function openConnected(host,notice){
     };
    });
    const create=area.querySelector('#operation');
+   if(kind==='tour'){
+    const driverField=create.elements.namedItem('driver'),drivers=records.filter(r=>r.kind==='driver'&&r.status==='active');
+    if(!ownerState.self&&drivers.length&&!myDriver)driverField.value=drivers[0].id;
+    const hint=document.createElement('div');hint.className='solo-info';
+    hint.innerHTML=myDriver?'<small>Votre fiche, votre stock et votre caisse seront réutilisés.</small>':
+     '<small>Vous gardez votre compte admin. Une fiche livreur utilise une place du forfait. Aucun salaire automatique.</small>'+
+     (drivers.length?'<label>Ma fiche livreur<select name="existing"><option value="">Créer ma fiche</option>'+drivers.map(r=>'<option value="'+e(r.id)+'">'+e(r.name)+'</option>').join('')+'</select></label><small>Reprenez uniquement votre propre fiche. Son stock, sa caisse et son historique seront conservés.</small>':'');
+    driverField.closest('label').after(hint);
+    const toggle=()=>{hint.hidden=driverField.value!=='self';if(hint.querySelector('select'))hint.querySelector('select').disabled=hint.hidden};
+    driverField.onchange=toggle;toggle();
+    const shortcuts=document.createElement('div');shortcuts.className='solo-actions';
+    shortcuts.innerHTML='<button class="secondary" data-solo>Je livre moi-même</button>';
+    area.querySelector('[data-create]').after(shortcuts);
+    const start=()=>{driverField.value='self';toggle();const name=create.elements.namedItem('name');if(!name.value)name.value='Ma tournée du '+new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'});name.focus();name.select();create.scrollIntoView({block:'center'})};
+    shortcuts.querySelector('button').onclick=start;
+    if(ownerState.self){
+     const active=tours.filter(t=>myDriver&&t.data.driver===myDriver);
+     if(active.length===1){
+      const route=active[0].id;
+      await dashboard('orders',chosen,records.some(o=>o.kind==='order'&&o.tour_id===route&&o.status!=='cancelled')?{route}:{status:'active'});return;
+     }
+     if(!active.length)start();
+     else{const search=area.querySelector('input[type=search]');search.value='Moi-même';search.dispatchEvent(new Event('input'))}
+    }
+   }
    const items=()=>catalog.map(p=>({id:p.id,qty:Number(create.elements.namedItem(p.id)?.value),price:p.price_cents})).filter(l=>l.qty>0);
    if(kind==='order'){
     create.oninput=()=>{
@@ -225,6 +262,15 @@ export async function openConnected(host,notice){
     ev.preventDefault();
     const f=Object.fromEntries(new FormData(create)),button=create.querySelector('button');
     if(kind==='order')void save(button,'platform_order_create',{p_name:f.name,p_address:f.address,p_items:items()});
+    else if(kind==='tour'&&f.driver==='self'){
+     if(f.existing&&!confirm('Associer durablement la fiche '+create.elements.namedItem('existing').selectedOptions[0].textContent+' à votre compte admin ?'))return;
+     const key=JSON.stringify(f);
+     if(create.dataset.request!==key){create.dataset.request=key;create.dataset.key=crypto.randomUUID()}
+     button.disabled=true;
+     db.rpc('platform_self_tour',{p_tenant:chosen,p_name:f.name,p_existing:f.existing||null,p_key:create.dataset.key}).then(async()=>{
+      if(area.isConnected){notice('Votre tournée est prête. Affectez vos commandes.');await dashboard('orders',chosen,{status:'active'})}
+     }).catch(err=>{button.disabled=false;notice(err.message)});
+    }
     else void save(button,'platform_add_operation',{p_kind:kind,p_data:f});
    };
    return;
@@ -233,7 +279,7 @@ export async function openConnected(host,notice){
    area.innerHTML=`<section class="v1-work panel" aria-labelledby="work-title">
     <div class="work-head"><h2 id="work-title">À traiter</h2><button class="secondary" data-sync>Actualiser</button></div>
     <div data-actions aria-live="polite">Chargement des commandes…</div>
-    <div class="work-foot"><small data-stamp></small><button data-new>＋ Commande</button></div>
+    <div class="work-foot"><small data-stamp></small><button class="secondary" data-solo>Je livre moi-même</button><button data-new>＋ Commande</button></div>
    </section><section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
    <section class="panel core-account"><h2>Charges de l’entreprise</h2>
    <div data-expenses></div>
@@ -253,6 +299,7 @@ export async function openConnected(host,notice){
      if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'})}
     }catch(err){notice(explain(err))}
    };
+   area.querySelector('[data-solo]').onclick=()=>dashboard('tours',chosen,{self:true}).catch(err=>notice(err.message));
    area.querySelector('[data-new]').onclick=()=>go('orders','',true);
    async function refreshWork(){
     sync.disabled=true;actions.setAttribute('aria-busy','true');
@@ -340,7 +387,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=21055f58a802e08c');
+   const {mountEditor}=await import('./visual-editor.js?v=1d075a587cdaff35');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}

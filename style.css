@@ -434,3 +434,13 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .public-store .web-cart .basket-line [data-remove]{padding-inline:12px}
 .public-store .web-cart .section-heading{justify-content:space-between}
 .public-store .shop-products.cards .shop-product:has(.offer-tag) .product-symbol{display:none}
+
+.solo-actions{display:inline-flex;margin:6px 0 6px 8px;max-width:100%}
+.solo-info{padding:14px;border:1px solid #49567a;border-radius:14px;background:#182641}
+.solo-info small{display:block;color:#cedaf1}
+.v1-work [data-solo],.solo-actions [data-solo]{border-color:#68619c;color:#eeeaff}
+@media(max-width:600px){
+ .solo-actions{display:block;margin:8px 0}
+ .solo-actions button,.work-foot [data-solo]{width:100%}
+ .work-foot [data-solo]{order:3}
+}
