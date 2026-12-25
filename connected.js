@@ -1,9 +1,9 @@
-import {tripPanel} from './trip.js?v=9127473487de1d7b';
-import {attachAccounts,selfPay} from './driver-accounts.js?v=9127473487de1d7b';
-import {margin,stock,completed,explain} from './core/tourneo.js?v=9127473487de1d7b';
-import * as db from './supabase-client.js?v=9127473487de1d7b';
-import {ownerArea,planLabel} from './owner-ui.js?v=9127473487de1d7b';
-import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=9127473487de1d7b';
+import {tripPanel} from './trip.js?v=e3de34de7ecb9a55';
+import {attachAccounts,selfPay} from './driver-accounts.js?v=e3de34de7ecb9a55';
+import {margin,stock,completed,explain} from './core/tourneo.js?v=e3de34de7ecb9a55';
+import * as db from './supabase-client.js?v=e3de34de7ecb9a55';
+import {ownerArea,planLabel} from './owner-ui.js?v=e3de34de7ecb9a55';
+import {icon,tabs,escapeHtml as e,euros,settingsForm,readSettings,storefront,wireStorefront} from './experience.js?v=e3de34de7ecb9a55';
 const requests=new WeakMap();
 function submitOnce(control,p_tenant,p_action,p_data){
  if(!requests.has(control))requests.set(control,crypto.randomUUID());
@@ -71,9 +71,24 @@ export async function openConnected(host,notice){
     }catch{/* Keep the current view during a temporary network outage. */}
    },15000);
   }
-  host.innerHTML='<div class="eyebrow">ESPACE CONNECTÉ</div><h1>'+(operator?'Portail éditeur':'Tableau de bord')+'</h1><p class="lead">Votre espace de gestion sécurisé.</p>'+tabs(items,tab)+
+  const admin=!operator&&!staff;
+  const primary=['overview','orders','tours'];
+  const nav=admin?'<div class="v1-nav">'+tabs([['overview','Accueil','chart'],items[1],items[5]],tab)+
+   '<button class="secondary" aria-expanded="false" aria-controls="more-pages" id="more-button">Plus <span aria-hidden="true">⌄</span></button><div id="more-pages" hidden>'+tabs(items.filter(x=>!primary.includes(x[0])),tab)+'</div></div>':tabs(items,tab);
+  host.innerHTML=(admin?'<div class="v1-admin"><header class="v1-title"><h1 tabindex="-1">'+e(items.find(x=>x[0]===tab)[1])+'</h1></header>':
+   '<div class="eyebrow">ESPACE CONNECTÉ</div><h1>'+(operator?'Portail éditeur':'Tableau de bord')+'</h1><p class="lead">Votre espace de gestion sécurisé.</p>')+
+   (admin?'':nav)+
    (operator?'': '<label class="tenant-select">Entreprise<select id="spaces">'+tenants.map(t=>'<option value="'+e(t.id)+'" '+(t.id===chosen?'selected':'')+'>'+e(t.name)+'</option>').join('')+'</select></label>')+
-   '<div id="connected-area"></div><button id="logout" class="secondary">Déconnexion</button>';
+   (admin?nav:'')+'<div id="connected-area"></div><button id="logout" class="secondary">Déconnexion</button>'+(admin?'</div>':'');
+  if(admin){
+   const menu=host.querySelector('#more-pages'),more=host.querySelector('#more-button');
+   menu.querySelector('nav').setAttribute('aria-label','Autres rubriques');
+   if(!primary.includes(tab))more.classList.add('active');
+   more.onclick=()=>{menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden));};
+   more.parentElement.onkeydown=ev=>{if(ev.key==='Escape'&&!menu.hidden){more.click();more.focus()}};
+   host.querySelector('h1').focus({preventScroll:true});
+   host.querySelector('h1').scrollIntoView({block:'nearest'});
+  }
   host.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>void dashboard(b.dataset.tab,chosen).catch(err=>notice(err.message)));
   host.querySelector('#spaces')?.addEventListener('change',ev=>void dashboard(tab,ev.target.value).catch(err=>notice(err.message)));
   host.querySelector('#logout').onclick=()=>{clearInterval(openConnected.timer);db.logout();void openConnected(host,notice);};
@@ -88,7 +103,7 @@ export async function openConnected(host,notice){
    return;
   }
   if(!tenant){area.textContent='Aucun espace actif.';return;}
-  host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(tenant.next_due)+'</p>');
+  host.querySelector('h1').insertAdjacentHTML('afterend','<p class="badge">Formule '+e(planLabel(tenant.plan_code))+' · Échéance '+e(String(tenant.next_due||'').slice(0,10).split('-').reverse().join('/')||'À définir')+'</p>');
   if(tab==='debtors'&&!staff)return debtorPanel(area,chosen,notice);
   if(tab==='team')return teamPanel(area,chosen,notice);
   if(tab==='inbox')return inbox(area,chosen,notice);
@@ -215,7 +230,11 @@ export async function openConnected(host,notice){
    return;
   }
   if(tab==='overview'){
-   area.innerHTML=`<section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
+   area.innerHTML=`<section class="v1-work panel" aria-labelledby="work-title">
+    <div class="work-head"><h2 id="work-title">À traiter</h2><button class="secondary" data-sync>Actualiser</button></div>
+    <div data-actions aria-live="polite">Chargement des commandes…</div>
+    <div class="work-foot"><small data-stamp></small><button data-new>＋ Commande</button></div>
+   </section><section class="panel"><label>Période · heure de Paris<select id="period"><option value="day">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label><div id="report"></div></section><section id="profitability" class="panel"></section>
    <section class="panel core-account"><h2>Charges de l’entreprise</h2>
    <div data-expenses></div>
    <details><summary>Ajouter une charge</summary>
@@ -225,6 +244,34 @@ export async function openConnected(host,notice){
    <label>Montant (€)<input name="amount" required type="number" step=".01" min=".01" inputmode="decimal"></label>
    <label><span data-date-label>Date de la dépense</span><input type="date" name="date" min="1900-01-01" required></label>
    <small data-explanation>Déduite une seule fois à cette date.</small><p role="alert"></p><button>Enregistrer la charge</button></form></details></section>`;
+   area.classList.add("v1-home");
+   const actions=area.querySelector('[data-actions]'),sync=area.querySelector('[data-sync]'),stamp=area.querySelector('[data-stamp]');
+   const go=async(page,status='',create=false)=>{
+    try{
+     await dashboard(page,chosen,{status});
+     const target=host.querySelector(create?'#operation input':'[data-status]');
+     if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'})}
+    }catch(err){notice(explain(err))}
+   };
+   area.querySelector('[data-new]').onclick=()=>go('orders','',true);
+   async function refreshWork(){
+    sync.disabled=true;actions.setAttribute('aria-busy','true');
+    try{
+     const records=await db.listOperations(chosen,true);
+     if(!area.isConnected)return;
+     const counts=(kind,status)=>records.filter(r=>r.kind===kind&&matchesOperation(r,status)).length;
+     const tiles=(items)=>items.map(([status,label,kind='order'])=>{
+      const n=counts(kind,status);
+      return '<button class="work-tile '+(n?'has-items':'')+'" data-view="'+kind+'" data-state="'+status+'"><span>'+label+'</span><strong>'+n+'</strong><span aria-hidden="true">›</span></button>';
+     }).join('');
+     actions.innerHTML='<div class="work-grid">'+tiles([['approval','À valider'],['handoff','Remises à confirmer'],['ready','À affecter'],['held','En pause']])+'</div><h3>En cours</h3><div class="work-grid live">'+tiles([['in_delivery','En livraison'],['active','Tournées actives','tour']])+'</div>';
+     stamp.textContent='Toutes dates · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+     actions.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.view==='order'?'orders':'tours',b.dataset.state));
+    }catch{actions.innerHTML='<p role="alert">Commandes indisponibles. Utilisez Actualiser pour réessayer.</p>';stamp.textContent='';}
+    finally{sync.disabled=false;actions.removeAttribute('aria-busy')}
+   }
+   sync.onclick=()=>{void refreshWork();void load()};
+   void refreshWork();
    const period=area.querySelector('#period'),form=area.querySelector('#expense'),box=area.querySelector('#report');
    const expenses=area.querySelector('[data-expenses]'),date=form.elements.namedItem('date'),mode=form.elements.namedItem('mode');
    mode.onchange=()=>{
@@ -249,8 +296,8 @@ export async function openConnected(host,notice){
      const metrics=[['Bénéfice réalisé',r.after_payroll],...(daily?[['Prévision avec les tournées actives',r.forecast]]:[]),['Marge restant à réaliser pour couvrir les frais',r.after_payroll==null?null:Math.max(0,-r.after_payroll)],['Reste à encaisser sur livraisons',r.due]];
      const deduction=x=>x==null?null:-x;
      const rows=[['Ventes directes et livrées',r.sales],['Achat des produits vendus',deduction(r.costs)],['Marge brute',r.margin],['Frais ponctuels',deduction(r.once)],['Charges fixes au prorata',deduction(r.fixed)],['Salaires, primes et régularisations',deduction(r.wages)],['Bénéfice réalisé',r.after_payroll]];
-     box.innerHTML='<div class="metrics">'+metrics.map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'À compléter':money(value))+'</strong></article>').join('')+'</div>'+
-      '<h3>Calcul du bénéfice</h3><dl class="cost-breakdown">'+rows.map(([label,x])=>'<div><dt>'+label+'</dt><dd>'+money(x)+'</dd></div>').join('')+'</dl>'+
+     box.innerHTML='<div class="v1-outcome"><small>Bénéfice réalisé</small><strong class="'+(r.after_payroll<0?'negative':'')+'">'+money(r.after_payroll)+'</strong><div><span>Ventes <b>'+money(r.sales)+'</b></span><span>Marge brute <b>'+money(r.margin)+'</b></span></div></div><div class="metrics">'+metrics.slice(1).map(([label,value])=>'<article class="metric"><small>'+label+'</small><strong>'+(value==null?'À compléter':money(value))+'</strong></article>').join('')+'</div>'+
+      '<details class="v1-math"><summary>Calcul du bénéfice</summary><dl class="cost-breakdown">'+rows.map(([label,x])=>'<div><dt>'+label+'</dt><dd>'+money(x)+'</dd></div>').join('')+'</dl></details>'+
       '<p>'+Number(r.deliveries)+' livraison(s) · '+money(r.paid)+' réglés. Les ventes à crédit sont incluses dans le bénéfice.</p>'+
       (daily?'<p data-projection>'+Number(r.pending)+' commande(s) affectée(s) ou en livraison, y compris sans accord confirmé. '+(r.incomplete?'Coût ou montant manquant pour '+Number(r.incomplete)+' commande(s).':'Marge supplémentaire estimée '+money(r.extra)+'. La paie et les charges sont déduites une seule fois.')+'</p>':'')+
       (r.missing?'<p role="status">'+Number(r.missing)+' ligne(s) vendue(s) sans coût connu. Les nouveaux prix ne modifient pas les ventes passées.</p>':'')+
@@ -293,7 +340,7 @@ export async function openConnected(host,notice){
    area.innerHTML='<details class="panel global-settings"><summary>Identité et réglages du thème</summary>'+settingsForm(tenant.shop_draft?.settings||tenant.shop_settings,products)+'</details><div id="visual-editor"></div>';
    shopAdmin(area,tenant,notice);
    const form=area.querySelector('#shop-settings'),root=area.querySelector('#visual-editor');
-   const {mountEditor}=await import('./visual-editor.js?v=9127473487de1d7b');
+   const {mountEditor}=await import('./visual-editor.js?v=e3de34de7ecb9a55');
    mountEditor(root,{name:tenant.name,products,settings:readSettings(form),sections:tenant.shop_draft?.sections||tenant.shop_sections,onSave:async(payload,publish)=>{
     try{await db.rpc('platform_save_shop_experience',{p_tenant:chosen,p_payload:payload,p_publish:publish});notice(publish?'Boutique publiée.':'Brouillon enregistré.');}
     catch(err){notice(err.message);throw err;}
@@ -915,7 +962,7 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,p
  const load=new Map();
  for(const o of records)if(o.kind==='order'&&o.tour_id&&!completed(o.status))load.set(o.tour_id,(load.get(o.tour_id)||0)+1);
  const choices=ts=>ts.map(t=>'<option value="'+e(t.id)+'">'+e(t.name)+' · '+e(driver(t))+' · '+(load.get(t.id)||0)+' en cours</option>').join('');
- const statuses=orders?{held:'En pause',approval:'À valider',open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
+ const statuses=orders?{held:'En pause',approval:'À valider',ready:'À affecter',open:'En cours',active:'Non affectées',assigned:'Affectées',in_delivery:'En livraison',handoff:'Remise signalée',delivered:'Livrées',cancelled:'Annulées',archived:'Archives'}:{active:'Actives',closed:'Clôturées'};
  const cards=[...panel.querySelectorAll(':scope > article')];
  panel.querySelector('h2').insertAdjacentHTML('afterend',`
  <button class="secondary" data-create>Ajouter une ${orders?'commande':'tournée'}</button>
@@ -1020,7 +1067,7 @@ function dispatchTools(area,kind,entries,records,driver,tenant,state,go,notice,p
  function update(){
   const q=norm(search.value),s=status.value;
   Object.assign(state,{query:search.value,status:s,route:route?.value||''});
-  const matches=(r,s)=>r.archived_at?s==='archived':r.held_at?(!s||s==='held'):!s||(s==='approval'&&!r.approved_at&&['active','assigned'].includes(r.status))||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);
+  const matches=matchesOperation;
   const relevant=(r,i)=>texts[i].includes(q)&&(!route?.value||r.tour_id===route.value);
   for(const button of quick.children){
    const key=button.dataset.filter;
@@ -1748,3 +1795,5 @@ function ownerPushTest(area){
   finally{button.disabled=false;}
  };
 }
+
+const matchesOperation=(r,s)=>r.archived_at?s==='archived':r.held_at?(!s||s==='held'):!s||(s==='approval'&&!r.approved_at&&['active','assigned'].includes(r.status))||(s==='ready'&&r.status==='active'&&!!r.approved_at&&!r.tour_id)||s===r.status||(s==='open'&&!['cancelled','delivered'].includes(r.status))||(s==='handoff'&&r.status==='in_delivery'&&r.handoff_at);

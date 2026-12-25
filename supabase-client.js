@@ -92,7 +92,19 @@ export async function setPassword(password){
 export const listTenants=()=>request('/rest/v1/platform_tenants?select=id,name,slug,status,shop_enabled,web_orders,buyer_points,sponsor_points,monthly_cents,paid,plan_code,next_due,shop_settings,shop_sections,shop_draft&order=name');
 export const listPayments=id=>request('/rest/v1/platform_payments?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=confirmed_at.desc');
 export const listPlans=()=>request('/rest/v1/platform_plans?select=*');
-export const listOperations=id=>request('/rest/v1/platform_operations?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc');
+export async function listOperations(id,summary=false){
+ const fields=summary?'id,kind,status,archived_at,held_at,handoff_at,approved_at,tour_id,created_at':'*';
+ const path='/rest/v1/platform_operations?select='+fields+'&tenant_id=eq.'+encodeURIComponent(id)+
+  (summary?'&kind=in.(order,tour)&status=in.(active,assigned,in_delivery)&archived_at=is.null':'')+'&order=created_at.desc,id.desc&limit=500';
+ const rows=new Map();
+ for(let offset=0;;offset+=500){
+  const page=await request(path+'&offset='+offset);
+  const size=rows.size;
+  for(const row of page)rows.set(row.id,row);
+  if(page.length<500)return [...rows.values()];
+  if(rows.size===size)throw Error('Actualisez la liste des opérations.');
+ }
+}
 export const listProducts=id=>request('/rest/v1/platform_products?select=*&tenant_id=eq.'+encodeURIComponent(id));
 export const listSales=id=>request('/rest/v1/platform_sales?select=*&tenant_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc');
 
