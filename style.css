@@ -941,3 +941,66 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .my90 .role92 p{margin:6px 0 0}
 .my90 .shop90{overflow-wrap:anywhere}
 .my90 button{width:100%;min-height:46px;margin-top:8px}
+/* Navigation connectée, également sur les écrans sans établissement. */
+:root{--dock-safe:calc(86px + env(safe-area-inset-bottom,0px))}
+html:has(.deliveryNav){scroll-padding-block:74px var(--dock-safe)}
+body:has(.deliveryNav){padding-bottom:var(--dock-safe)}
+body:has(.deliveryNav) .topbar{padding-right:76px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+body:has(.deliveryNav) #toast{bottom:var(--dock-safe)}
+body:has(.deliveryNav) #content h1{padding-right:52px}
+#content .deliveryNav.v1-nav,#content .v1-admin.driving .deliveryNav.v1-nav{
+ display:grid;position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:920px;z-index:65;
+ grid-template-columns:minmax(0,1fr) calc(100% / (var(--slots) + 1));gap:0;
+ background:#101c2efa;border:1px solid #354969;border-bottom:0;border-radius:20px 20px 0 0;
+ padding:6px max(5px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left));
+ box-shadow:0 -6px 26px #050c1730;overflow:visible}
+#content .deliveryNav>.tabs{display:grid;grid-template-columns:repeat(var(--slots),minmax(0,1fr));gap:0;margin:0;padding:0;position:static;background:none}
+#content .deliveryNav>.tabs .tab,#content .deliveryNav #more-button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;width:100%;min-width:0;margin:0;padding:5px 0;gap:4px;background:transparent;color:var(--muted);font:650 clamp(10px,2.77vw,14px)/1.2 system-ui,sans-serif;letter-spacing:-.02em;box-shadow:none;border:0;border-radius:13px;overflow-wrap:anywhere;white-space:normal}
+#content .deliveryNav>.tabs .active,#content .deliveryNav #more-button:is(.active,[aria-expanded=true]){color:#ece6ff;background:#302954;box-shadow:inset 0 2px #ad99ff}
+#content .deliveryNav>.tabs svg,#content #more-button svg{height:22px;width:22px}
+#content .deliveryNav #more-pages{position:absolute;inset:auto 0 100%;width:100%;max-height:calc(96dvh - var(--dock-safe) - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;background:#111e33;border:1px solid #3c4d6c;border-radius:22px 22px 0 0;padding:14px;box-shadow:0 -16px 50px #030b184d}
+#content #more-pages .tabs{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;position:static}
+#content #more-pages .tabs:empty{display:none}
+#content #more-pages .tab{flex-direction:row;justify-content:flex-start;padding:10px;font-size:14px}
+#content #more-pages .more-head,.deliveryInbox header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#content .moreTools{margin-top:12px;min-width:0;overflow-wrap:anywhere}
+#content .moreTools .assist-tools{display:grid;grid-template-columns:1fr;gap:8px}
+#content .moreTools #logout{display:block;width:100%;margin:12px auto}
+#content button.deliveryBell{position:fixed;z-index:62;right:max(12px,env(safe-area-inset-right));top:calc(9px + env(safe-area-inset-top));width:46px;height:46px;padding:8px;display:grid;place-items:center;border:1px solid #425578;border-radius:16px;background:#16253c;color:var(--text);box-shadow:0 6px 20px #0003}
+.deliveryBell span{position:absolute;top:-5px;right:-5px;background:#c9b9ff;color:#1b113a;border-radius:20px;min-width:22px;font-size:12px;padding:3px}
+.deliveryInbox{width:min(94vw,540px);max-width:94vw;max-height:86dvh;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:18px;overflow:auto;overscroll-behavior:contain}
+.deliveryInbox::backdrop{background:#030913bb}
+.deliveryInbox header{position:static;padding:0;margin-bottom:12px}
+.deliveryInbox header h2{margin:0}
+.deliveryInbox button[data-row],#content .routeTile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;text-align:left;padding:14px;width:100%;margin:10px 0;font-weight:500;white-space:normal;overflow-wrap:anywhere}
+.deliveryInbox button[data-row].unread{background:#302954;border-left:4px solid #bcaaff}
+.deliveryInbox :is(time,small),.routeTile small{font-size:12px;color:#c3d2e7}
+.deliveryInbox button small,.routeMeter{grid-column:1/-1}
+.routeMeter{display:flex;align-items:center;gap:10px;margin:10px 0}
+.routeMeter progress{accent-color:#aa9bff;flex:1;min-width:0;height:10px}
+.routeSpace{max-width:800px;margin:auto;overflow-wrap:anywhere}
+.routeSpace :is(article,section,details),.teamBinding{margin:12px 0}
+.routeSpace .panel h3{margin:8px 0}
+.routeSpace a{color:#bbceff;text-decoration:underline}
+.routeSpace button[data-step],.teamBinding form button{width:100%;margin-top:12px}
+.routeSpace [data-team]>.trip-info,.teamBinding form{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-block:10px}
+.routeSpace summary,.teamBinding summary{cursor:pointer;min-height:44px;align-content:center}
+.routeSpace :is(textarea,input),.teamBinding select{font-size:16px;max-width:100%}
+@media(max-width:520px){#content .deliveryNav #more-pages{padding-inline:max(12px,env(safe-area-inset-left))}.deliveryInbox button[data-row],#content .routeTile{grid-template-columns:minmax(0,1fr)}}
+
+#content .routeSpace article.panel{padding:18px}
+#content .routeSpace .panel ul{padding-left:20px}
+#content .routeSpace .panel{overflow-wrap:anywhere}
+body:has(.deliveryNav) .topbar{position:sticky;top:0;z-index:60;background:#101b2c;min-height:calc(65px + env(safe-area-inset-top,0px))}
+body:has(.deliveryNav) .topbar .demo{display:none}
+body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
+#content .deliveryNav .moreTools{display:grid;grid-template-columns:minmax(0,1fr)}
+#content .deliveryNav .moreTools .assist-tools{display:grid}
+#content .moreTools .portfolio53{margin-block:8px}
+#content .routeSpace article small{color:#c0cfe4}
+#content .routeSpace [data-order]{scroll-margin-block:12px}
+#content .deliveryNav .moreTools .badge{justify-self:start}
+#content .deliveryNav #more-pages .tabs:empty{display:none}
+#content .deliveryNav>.tabs button.tab,#content .deliveryNav #more-button{font-size:clamp(10px,3vw,14px)}
+#content .deliveryNav #more-pages{max-height:calc(100dvh - var(--dock-safe) - 74px - env(safe-area-inset-top,0px))}
+@media(max-height:500px){body:has(.deliveryNav) .topbar{position:static}#content .deliveryNav #more-pages{max-height:calc(100dvh - var(--dock-safe) - 12px)}}
