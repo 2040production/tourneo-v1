@@ -921,3 +921,17 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .v1-admin .summary89 .work-tile strong{font-size:17px;margin-left:auto}
 .v1-admin .v1-work .work-foot{margin:6px 0 0}
 @media(min-width:840px){.v1-admin .admin-tools89 .assist-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-tools89 .assist-tools>details[open]{grid-column:1/-1}}
+.profiles90{margin:0;border:0;min-width:0;padding:0;width:100%}
+.profiles90[hidden]{display:none!important}
+.profiles90 legend{font-weight:700;font-size:17px;color:#f3f6ff;padding:0}
+.profiles90 p,.my90 p{font-size:14px;line-height:1.45;color:#bdcbe2;margin:6px 0 12px}
+.profiles90>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;grid-auto-rows:1fr}
+.profiles90>div>label{display:flex;position:relative;flex-direction:column;align-items:flex-start;justify-content:flex-start;border-radius:15px;gap:6px;padding:13px 10px;background:#111f35;border:1px solid #40536e;cursor:pointer;line-height:1.35;min-width:0}
+.profiles90 label:has(:checked){background:#242d58;border-color:#aaa0ff;box-shadow:inset 0 0 0 1px #aaa0ff}
+.profiles90 label:focus-within{outline:2px solid #9edbff;outline-offset:2px}
+.profiles90 label input[type=checkbox]{position:absolute;top:12px;right:10px;width:19px;height:19px;min-height:0;margin:0;padding:0;accent-color:#7763ed}
+.profiles90 strong{font-size:14px;color:#f3f5ff;overflow-wrap:anywhere}
+.profiles90 label small{font-size:12px;color:#c0cfe6}
+.profiles90 .icon{width:21px;height:21px;color:#b8afff}
+.my90 .shop90{display:block;color:#a6d8ff;padding:13px 0}
+@media(max-width:355px){.profiles90>div{grid-template-columns:minmax(0,1fr)}.profiles90>div>label{padding:10px 32px 10px 39px;gap:2px}.profiles90 .icon{position:absolute;left:9px;top:13px}}
