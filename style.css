@@ -1115,3 +1115,33 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
  .studio .scheme86 .poster-brand{max-width:92%}
  .studio .scheme86 .art-slice .shop-art{right:-2%}
 }
+
+/* Sections de la boutique */
+.storefront .promoRail article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:center;gap:clamp(12px,3cqi,32px);background:var(--shop-surface);border-radius:var(--shop-radius);overflow:hidden}
+.storefront .promoRail img{width:100%;aspect-ratio:1.55;object-fit:cover}
+.storefront .promoRail article>div{padding:clamp(14px,3cqi,32px)}
+.storefront :is(.promoRail,.storyView) h3{font-size:clamp(22px,4cqi,46px);margin:0}
+.storefront :is(.swipeNav,.packEnd,.shopNetworks){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-block:14px}
+.storefront :is(.packEnd,.swipeNav){justify-content:space-between}
+.storefront :is(.swipeNav button,[data-exit]){color:inherit;background:var(--shop-surface);border:1px solid currentColor;border-radius:999px;min-width:42px;padding:8px;min-height:42px;box-shadow:none}
+.storefront .storyStrip{display:flex;gap:16px;overflow-x:auto;padding:5px 3px;scroll-snap-type:x proximity}
+.storefront .storyStrip button{scroll-snap-align:start;background:none;border:0;box-shadow:none;color:inherit;padding:0;flex:0 0 84px;font-size:13px;overflow-wrap:anywhere;white-space:normal}
+.storyStrip button span{display:grid;place-items:center;border:2px solid var(--shop-accent);background:var(--shop-surface);width:80px;height:80px;border-radius:50%;margin:0 auto 8px;padding:3px;font-size:22px}
+.storyStrip button img{width:70px;height:70px;object-fit:cover;border-radius:50%}
+.storefront .storyView{width:min(390px,94vw);max-height:88dvh;overflow:auto;background:var(--shop-background);color:var(--shop-text);border:0;border-radius:20px;padding:16px;overflow-wrap:anywhere}
+.storyView::backdrop{background:#030712cc}
+.storyView [data-exit]{display:block;margin:0 0 8px auto}
+.storyView img{width:100%;max-height:54dvh;object-fit:contain;display:block;margin-bottom:16px;border-radius:12px}
+.storefront [data-until] time{display:block;color:var(--shop-text);font-size:clamp(20px,5.4cqi,56px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:14px 0}
+.storefront .reviewWall{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.reviewWall blockquote{margin:0;border-radius:14px;padding:18px;background:var(--shop-surface);overflow-wrap:anywhere}
+.reviewWall strong{color:var(--shop-accent);letter-spacing:.14em}
+.deliveryTimes>div,.packList>div{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-block:12px;border-bottom:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.deliveryTimes dt{font-weight:750}.deliveryTimes dd,.packList .shop-price{margin:0 0 0 auto}
+.packList img{height:48px;width:48px;border-radius:12px;object-fit:cover}
+.storefront .packEnd button{background:var(--shop-buttonColor);color:white;min-height:44px}
+[data-goal] progress{width:100%;height:13px;accent-color:var(--shop-accent,var(--accent))}
+[data-goal] p{font-weight:650;margin:4px 0;font-size:14px}
+.studio .sectionHelp,.ratingForm small{font-size:13px;color:var(--muted);line-height:1.55}
+.ratingForm{display:grid;gap:10px;margin-block:12px}
+.storefront .shopNetworks a{overflow-wrap:anywhere;max-width:100%}
