@@ -859,3 +859,48 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .safety84 button,.safety84 select{width:100%;margin-block:5px;min-height:46px;white-space:normal;height:auto}
 .safety84 [data-warning] form{padding:14px;border:1px solid #e47881;border-radius:12px}
 .safety84 [type=submit]{background:#96283d;color:white}
+.v1-admin .v1-nav>.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.more-head,.shop-head86{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.more-head button,.shop-head86 a{display:grid;place-items:center;min-height:44px;min-width:44px}
+.v1-admin .shop-access{padding:12px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.shop-access .shop-head86,.shop-access .signal60,.shop-access details[open]{grid-column:1/-1}
+.shop-head86 h2,.shop-access .signal60{margin:0;font-size:16px}
+.shop-head86 a{color:#a7cfff;font-weight:650}
+.shop-access details{min-width:0;border-top:1px solid #ffffff24}
+.shop-access summary{padding:12px 0;min-height:46px;color:#c5dafa;font-size:14px;cursor:pointer}
+.shop-access .signal60{font-size:13px!important;margin:0 0 8px!important}
+.shop-access details[open] summary{color:#fff}
+.shop-access .actions,.shop-access .check{margin-block:12px}
+.studio-styles .scheme86{display:grid;grid-template-columns:minmax(0,1fr);background:#121f34;color:#f7faff;text-align:left;gap:5px;height:auto;padding:7px;border-radius:16px;border:1px solid #42506a;white-space:normal}
+.scheme86[aria-pressed=true]{outline:2px solid #ad9aff;outline-offset:1px}
+.scheme86 :is(strong,small){padding-inline:4px}
+.scheme86 small{font-size:12px;color:#c6d3e6}
+.mini86{display:block;border-radius:10px;height:110px;padding:12px 9px;overflow:hidden}
+.mini86 b{display:block;text-overflow:ellipsis;overflow:hidden;font-size:14px;white-space:nowrap;line-height:18px}
+.mini86.classic b{font:italic 16px Georgia,serif}
+.mini86 i{display:inline-block;width:36%;height:5px;background:var(--ink86);border-radius:8px}
+.mini86 span{display:flex;gap:4px;margin-top:8px}
+.mini86 em{display:block;flex:1;height:38px;border-radius:5px;background:radial-gradient(circle at 65% 38%,#fff9 0 15%,transparent 16%),linear-gradient(130deg,var(--ink86),#ebc8af)}
+.mini86 em:nth-child(2){transform:scaleX(-1);opacity:.7}
+.mini86.portrait em{height:52px;border-radius:24px 24px 0 0}
+.mini86.landscape em:last-child{display:none}
+.mini86.list span{display:grid}
+.mini86.list em{height:13px;transform:none;background:linear-gradient(90deg,var(--ink86) 15%,transparent 15% 20%,#ead4c8 20% 75%,transparent 75% 86%,var(--ink86) 86%)}
+@media(max-width:760px){
+ .v1-admin:not(.driving){padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+ .v1-admin:not(.driving) .v1-nav{position:fixed;inset:auto 0 0;z-index:45;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) 16%;gap:2px;background:#0d172bf7;border-top:1px solid #38445c;box-shadow:0 -6px 25px #070d1922;backdrop-filter:blur(16px)}
+ .v1-admin .v1-nav>.tabs{gap:1px;grid-template-columns:1fr 1.37fr 1.1fr 1.15fr}
+ .v1-admin .v1-nav>.tabs .tab,.v1-admin .v1-nav #more-button{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:56px;padding:6px 0;font-size:clamp(10px,2.95vw,13px);letter-spacing:-.02em;background:transparent;color:#becce1;border:0;border-radius:12px;gap:5px;font-weight:600;white-space:nowrap}
+ .v1-admin .v1-nav .tab svg,.v1-admin #more-button svg{width:21px;height:21px}
+ .v1-admin .v1-nav .active,.v1-admin #more-button[aria-expanded=true]{background:#302954!important;color:#e3dcff!important;box-shadow:inset 0 2px #a995fa}
+ .v1-admin #more-pages{position:absolute;bottom:100%;left:0;right:0;background:#111e33;border:1px solid #3c4d6c;border-radius:22px 22px 0 0;padding:12px;max-height:calc(90dvh - 84px);overflow:auto;box-shadow:0 -14px 30px #03081666}
+ .more-head{margin-bottom:10px}
+ .v1-admin #more-pages .tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .v1-admin #more-pages .tabs .tab{flex-direction:row;justify-content:flex-start;padding:10px;gap:7px;font-size:13px;text-align:left}
+ html:has(.v1-admin){scroll-padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+ .v1-admin .shop-access{padding:6px 12px;gap:0 10px}
+ .v1-admin .shop-access .signal60{background:none;padding:0;line-height:1.35}
+ .v1-admin .shop-access details[open]{grid-column:1/-1}
+ .v1-admin .shop-access:has(>details[open]){grid-template-columns:minmax(0,1fr)}
+ .v1-admin .studio-styles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
