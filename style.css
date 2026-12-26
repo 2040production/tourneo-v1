@@ -711,6 +711,7 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .landing64 .steps64 p,.landing64 .help64{font-size:15px;margin:10px 0 0;line-height:1.55;color:#b9c9df}
 .landing64 [data-offers]{margin:24px 0 16px;padding:12px 18px;border:1px solid #334967;border-radius:16px}
 .landing64 [data-offers] summary{line-height:44px;font-weight:700}
+.landing64 .external82 summary{min-height:44px;padding:12px 0;color:#91efda;font-weight:650;cursor:pointer;line-height:1.35}
 .auth64{max-width:490px;margin:auto;padding:5vh 0}
 .auth64 .eyebrow{margin-top:32px}
 .auth64 input{font-size:16px}
@@ -760,7 +761,8 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .landing64 .cta64{display:grid;grid-template-columns:1fr 1.18fr;gap:8px;margin:16px 0 0}
 .landing64 .cta64 button{font-size:14px;min-height:48px;line-height:1.2;padding:7px 5px}
 .landing64 .intro64 .steps64{gap:0;border-radius:18px;background:#111f33;border:1px solid #354d68;padding:5px}
-.benefits67{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:3px;background:#091628;padding:3px;border-radius:13px}
+.benefits67{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.15fr;gap:3px;background:#091628;padding:3px;border-radius:13px}
+@media(max-width:425px){.benefits67{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .landing64 .benefits67 button{width:100%;padding:6px 2px;min-width:0;min-height:44px;background:transparent;color:#c5d5ea;font-size:14px;box-shadow:none;border:1px solid transparent;border-radius:10px;overflow-wrap:anywhere}
 .landing64 .benefits67 [aria-pressed=true]{color:#8bf4dd;background:#183c46;border-color:#427e82}
 .landing64 .intro64 .steps64 article{padding:14px 10px 12px;border:0;background:transparent}
