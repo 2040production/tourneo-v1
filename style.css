@@ -1004,3 +1004,9 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 #content .deliveryNav>.tabs button.tab,#content .deliveryNav #more-button{font-size:clamp(10px,3vw,14px)}
 #content .deliveryNav #more-pages{max-height:calc(100dvh - var(--dock-safe) - 74px - env(safe-area-inset-top,0px))}
 @media(max-height:500px){body:has(.deliveryNav) .topbar{position:static}#content .deliveryNav #more-pages{max-height:calc(100dvh - var(--dock-safe) - 12px)}}
+
+.short-load{box-sizing:border-box;width:min(460px,92vw);max-height:84dvh;overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--panel2);border:1px solid var(--border);border-radius:22px;padding:clamp(16px,4vw,25px);box-shadow:0 24px 80px #0007}
+.short-load::backdrop{background:#030b19bc;backdrop-filter:blur(5px)}
+.short-load small,.short-load b{color:#ffbd83;font-weight:750}.short-load small{letter-spacing:.13em}.short-load h2{margin:6px 0;font-size:1.35rem}
+.short-load section{display:grid;gap:8px}.short-load section div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;padding:14px;background:var(--panel);border-radius:13px;overflow-wrap:anywhere}
+.short-load span{width:100%;font-size:.84rem}.short-load span,.short-load p{color:var(--muted)}.short-load footer{display:flex;gap:10px;flex-wrap:wrap-reverse}.short-load button{flex:auto;min-height:44px}
