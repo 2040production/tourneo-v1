@@ -904,3 +904,20 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
  .v1-admin .shop-access:has(>details[open]){grid-template-columns:minmax(0,1fr)}
  .v1-admin .studio-styles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 }
+.v1-admin .admin-tools89{margin:8px 0 14px;min-width:0}
+.admin-tools89>summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;background:#13243b;border:1px solid #334964;padding:9px 14px;border-radius:14px;color:#d4e4ff;font-size:14px;font-weight:600}
+.admin-tools89>summary:after{content:"⌄";margin-left:auto;font-size:18px}
+.admin-tools89[open]>summary:after{transform:rotate(180deg)}
+.admin-tools89>summary::-webkit-details-marker{display:none}
+.v1-admin .admin-tools89 .assist-tools{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+.v1-admin .admin-tools89 .assist-tools>details{width:100%;margin:0;min-width:0}
+.v1-admin .admin-tools89 .assist-tools>details>summary{min-height:46px;line-height:1.45;font-size:15px;overflow-wrap:normal;padding:12px 0}
+.v1-admin .admin-tools89 .assist-tools>.badge{justify-self:start;margin:0}
+.v1-admin.driving .admin-tools89,.v1-admin.driving .admin-trial89{display:none}
+.v1-admin .quiet89{font-size:14px;color:#a6e5d3;margin:10px 0 14px}
+.v1-admin .summary89{display:grid;gap:6px;margin-block:12px}
+.v1-admin .v1-work .summary89 button.work-tile{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:10px 12px;min-height:48px;width:100%;margin:0}
+.v1-admin .summary89 .work-tile span:first-child{align-self:center;font-size:15px}
+.v1-admin .summary89 .work-tile strong{font-size:17px;margin-left:auto}
+.v1-admin .v1-work .work-foot{margin:6px 0 0}
+@media(min-width:840px){.v1-admin .admin-tools89 .assist-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-tools89 .assist-tools>details[open]{grid-column:1/-1}}
