@@ -835,3 +835,10 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
  .studio .coach79 [data-do]{width:100%}
  .studio .coach79 .guide-actions .secondary{flex:1;padding-inline:5px}
 }
+
+.display80{border:1px solid #354969;border-radius:14px;background:#101b30;margin:12px 0;padding:0 12px;min-width:0}
+.display80 summary{display:list-item;padding:13px 0;cursor:pointer;min-height:48px;color:#bedaff;font-weight:650}
+.display80 form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-bottom:12px}
+.display80 input{font-size:16px;min-width:0;width:100%}
+.display80 output,.display80 [role=status]{color:#abe7da;overflow-wrap:anywhere}
+.display80 button[hidden]{display:none}
