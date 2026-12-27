@@ -1207,3 +1207,29 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .buyerPanel~.storefront .shop-block{scroll-margin-block-start:12px}
 #content .buyerPanel~.storefront .shop-search input::placeholder{color:inherit;opacity:.8}
 @media(min-width:950px){.driverDay{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}.driverDay>*{grid-column:1/-1}.driverDay>.uxHero{grid-column:1}.driverDay>.dayStop{grid-column:2}.driverDay>button{grid-column:1/-1}.driverDay>button+.dayStop{grid-column:1/-1}}
+
+.simplePlan{max-width:780px;margin:12px auto 20px;padding:clamp(12px,3vw,24px);background:linear-gradient(135deg,#242051,#101d33 60%);border:1px solid #494679;border-radius:20px;overflow-wrap:anywhere;min-width:0}
+.simplePlan header,.simplePlan .planTotal,.simplePlan .planTimes{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.simplePlan .planTimes label{flex:1;min-width:105px}
+#content .simplePlan form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0}
+#content .simplePlan label{min-width:0;margin:6px 0}
+.simplePlan :is(select,input){width:100%;min-width:0;max-width:100%;font-size:16px}
+.simplePlan input[type=checkbox]{width:auto}
+.simplePlan summary{cursor:pointer;min-height:44px;align-content:center;color:#ddd5ff}
+.simplePlan small{color:#c6d3e6}
+.simplePlan .planMap{height:clamp(270px,40vh,420px);border-radius:16px;isolation:isolate;margin:12px 0;background:#263451}
+.simplePlan .planPin{border:2px solid white;color:white;text-align:center;line-height:22px;border-radius:50%;background:#542cce;font-size:13px;font-weight:bold}
+.simplePlan ol{list-style:none;padding:0}
+.simplePlan li{padding:10px 0;border-bottom:1px solid #364568}
+.simplePlan li b{color:#c2b6ff;margin-right:8px}
+.simplePlan [data-plan-result] button{width:100%;margin-top:8px;white-space:normal}
+.simplePlan [role=status]:empty{display:none}
+
+
+@media(max-width:600px){
+ #content .simplePlan form{gap:7px}
+ #content .simplePlan form label{margin:2px 0}
+ #content .simplePlan .solo-actions{margin:0;width:100%}
+ #content .simplePlan .solo-actions button{width:100%}
+ #content .simplePlan summary{min-height:44px}
+}
