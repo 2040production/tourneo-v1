@@ -1322,3 +1322,36 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 #content :is(.deliveryNav,.buyerDock) button:focus-visible{outline:3px solid #d5c6ff;outline-offset:-3px}
 #content .deliveryNav>.tabs button.tab{flex:1 0 auto;width:auto;min-width:max(44px,4.7em);white-space:nowrap;line-height:1.15}
 @media(prefers-reduced-motion:reduce){#content :is(.deliveryNav,.buyerDock,.trip-info,.thread) *{animation:none!important;transition:none!important}}
+
+.enroll83 summary{min-height:44px;padding:10px 0;cursor:pointer;color:#d9d4ff;font-weight:650}
+.enroll83 details p{margin-block:10px}
+.order-list .filter-toggle{display:none}
+#order-filters{display:contents}
+@media(max-width:850px){
+ .v1-admin .order-list>h2{display:none}
+ .v1-admin .order-list{padding:12px}
+ .order-list .routing{margin:0 0 8px;padding-inline:10px}
+ .order-list .routing summary{min-height:44px;padding:10px 0}
+ .order-list [data-create]{min-height:44px;margin:0 0 8px}
+ .order-list>.owner-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0;align-items:end}
+ .order-list>.owner-tools>label{font-size:0;margin:0;gap:0;min-width:0}
+ .order-list>.owner-tools input[type=search]{font-size:16px;margin:0;min-height:46px}
+ .order-list button.filter-toggle{display:block;width:auto;min-height:46px;margin:0;padding-inline:12px}
+ .order-list #order-filters{display:grid;grid-column:1/-1;min-width:0;gap:6px}
+ .order-list .filter-toggle[aria-expanded=false]+#order-filters{display:none}
+ .order-list .order-shortcuts{position:relative;display:flex;overflow-x:auto;gap:6px;margin:8px 0;scrollbar-width:thin}
+ .order-list .order-shortcuts button.secondary{flex:0 0 auto;min-height:44px;width:auto;padding-inline:12px}
+ .order-list [data-results]{margin:6px 0}
+ .order-list .bulk{padding:0 10px;margin-bottom:8px}
+ .order-list .bulk summary{min-height:44px;padding-block:10px}
+ .order-list>article{padding:12px 0}
+}
+
+.stock-totals>summary{cursor:pointer;min-height:44px;padding:12px 0;color:#c9c4ff;font-weight:650;overflow-wrap:anywhere}
+@media(max-width:850px){
+ .inventory .owner-tools{margin-block:8px;gap:8px}
+ .inventory .owner-tools :is(input,select){min-height:46px;font-size:16px}
+ .v1-admin .inventory{padding:12px}
+ .v1-admin .outlook{padding-block:0;margin:6px 0}
+ .v1-admin .outlook summary{min-height:44px;padding:10px 0}
+}
