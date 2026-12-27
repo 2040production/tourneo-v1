@@ -928,7 +928,7 @@ body:has(.landing64) #content{padding:0 clamp(16px,4vw,48px) 36px}
 .scheme86 small{font-size:12px;color:#c6d3e6}
 @media(max-width:760px){
  .v1-admin:not(.driving){padding-bottom:calc(86px + env(safe-area-inset-bottom))}
- .v1-admin:not(.driving) .v1-nav{position:fixed;inset:auto 0 0;z-index:45;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) 16%;gap:2px;background:#0d172bf7;border-top:1px solid #38445c;box-shadow:0 -6px 25px #070d1922;backdrop-filter:blur(16px)}
+ .v1-admin:not(.driving) .v1-nav{position:fixed;inset:auto 0 0;z-index:45;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) 16%;gap:2px;background:#0d172b;border-top:1px solid #38445c;box-shadow:0 -6px 25px #070d1922}
  .v1-admin .v1-nav>.tabs{gap:1px;grid-template-columns:1fr 1.37fr 1.1fr 1.15fr}
  .v1-admin .v1-nav>.tabs .tab,.v1-admin .v1-nav #more-button{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:56px;padding:6px 0;font-size:clamp(10px,2.95vw,13px);letter-spacing:-.02em;background:transparent;color:#becce1;border:0;border-radius:12px;gap:5px;font-weight:600;white-space:nowrap}
  .v1-admin .v1-nav .tab svg,.v1-admin #more-button svg{width:21px;height:21px}
@@ -1330,8 +1330,7 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 @media(max-width:850px){
  .v1-admin .order-list>h2{display:none}
  .v1-admin .order-list{padding:12px}
- .order-list .routing{margin:0 0 8px;padding-inline:10px}
- .order-list .routing summary{min-height:44px;padding:10px 0}
+ .order-list .routing{padding-inline:10px}
  .order-list [data-create]{min-height:44px;margin:0 0 8px}
  .order-list>.owner-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0;align-items:end}
  .order-list>.owner-tools>label{font-size:0;margin:0;gap:0;min-width:0}
@@ -1341,7 +1340,18 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
  .order-list .filter-toggle[aria-expanded=false]+#order-filters{display:none}
  .order-list .order-shortcuts{position:relative;display:flex;overflow-x:auto;gap:6px;margin:8px 0;scrollbar-width:thin}
  .order-list .order-shortcuts button.secondary{flex:0 0 auto;min-height:44px;width:auto;padding-inline:12px}
- .order-list [data-results]{margin:6px 0}
+ .order-list .dispatch-live:has(button[hidden]):has([data-changes]:empty){display:none}
+ .order-list [data-results]{margin:4px 0}
+ .order-list>article>p:first-of-type{margin:6px 0}
+ .order-list>article>ul:first-of-type{padding-left:18px;margin:8px 0}
+ .order-list .order-shortcuts button.secondary{font-size:.875rem}
+ .v1-admin .order-list .routing{margin:0 0 6px}
+ .v1-admin .order-list .routing summary{padding:9px 0;min-height:44px}
+ @media(max-width:360px){
+  .v1-admin .order-list{padding:8px}
+  .order-list .order-shortcuts{margin:4px 0}
+  .order-list [data-create]{margin-bottom:4px}
+ }
  .order-list .bulk{padding:0 10px;margin-bottom:8px}
  .order-list .bulk summary{min-height:44px;padding-block:10px}
  .order-list>article{padding:12px 0}
