@@ -1107,9 +1107,9 @@ body:has(.deliveryNav) #content h1{padding-right:52px}
 #content .deliveryNav>.tabs .active,#content .deliveryNav #more-button:is(.active,[aria-expanded=true]){color:#ece6ff;background:#302954;box-shadow:inset 0 2px #ad99ff}
 #content .deliveryNav>.tabs svg,#content #more-button svg{height:22px;width:22px}
 #content .deliveryNav #more-pages{position:absolute;inset:auto 0 100%;width:100%;max-height:calc(96dvh - var(--dock-safe) - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;background:#111e33;border:1px solid #3c4d6c;border-radius:22px 22px 0 0;padding:14px;box-shadow:0 -16px 50px #030b184d}
-#content #more-pages .tabs{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;position:static}
+#content #more-pages .tabs{grid-template-columns:repeat(auto-fit,minmax(min(10em,100%),1fr));gap:8px;position:static}
 #content #more-pages .tabs:empty{display:none}
-#content #more-pages .tab{flex-direction:row;justify-content:flex-start;padding:10px;font-size:14px}
+#content #more-pages .tab{min-width:0;white-space:normal;overflow-wrap:anywhere;flex-direction:row;justify-content:flex-start;padding:10px;font-size:14px}
 #content #more-pages .more-head,.deliveryInbox header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #content .moreTools{margin-top:12px;min-width:0;overflow-wrap:anywhere}
 #content .moreTools .assist-tools{display:grid;grid-template-columns:1fr;gap:8px}
