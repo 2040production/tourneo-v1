@@ -1043,8 +1043,13 @@ dialog.contacts68{box-sizing:border-box;width:min(620px,96vw);max-width:96vw;max
 .storefront .shop-search input::placeholder{color:var(--shop-mutedColor);opacity:1}
 .storefront .shop-brand strong{min-width:0;overflow-wrap:anywhere}
 .storefront .shop-mark{flex:none}
+.public-store #content .customer-account:not(.buyerPanel):not([open]){margin:0 0 8px;padding:0 10px}
+.public-store #content .customer-account:not(.buyerPanel)>summary{min-height:44px;font-size:max(14px,.92rem);line-height:1.35;padding-block:4px}
 @container shop (min-width:521px){
  .shop-block .shop-products.cards{--catalog-min:174px}
+ .storefront .shop-products.list .shop-product>div:not(.shop-price){flex:1 1 152px;min-width:0}
+ .storefront .shop-products.list :is([data-buy],.shop-empty){width:auto;min-width:112px;min-height:46px;margin:0}
+ .storefront .shop-products.list .shop-price b{margin:0}
 }
 @container shop (max-width:520px){
  .shop-block .shop-products.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
