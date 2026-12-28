@@ -52,7 +52,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid #4b5680;border
 .studio-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#a18aff,#516dde);color:white;font-size:21px}
 .studio-title small{display:block;font-size:11px}.studio-title small.unsaved{color:#d8b8ff}
 .studio-tools{flex-wrap:wrap;gap:6px}.studio-tools button,.studio-mobile-tabs button{font-size:12px;padding:8px 11px;min-height:38px}
-.studio-modes{background:#0d192a;border:1px solid var(--studio-line);border-radius:12px;padding:3px;gap:2px}
+.studio-modes{background:#0d192a;border:1px solid var(--studio-line);border-radius:12px;padding:3px;gap:8px}
 .studio-modes button{border:1px solid transparent;background:transparent;color:var(--muted);padding:5px 9px;min-height:30px}
 .studio-modes button.active,.studio-mobile-tabs button.active{background:#30345c;color:#fff;border-color:#8175cc}
 .studio-grid{grid-template-columns:minmax(155px,220px) minmax(0,1fr) minmax(220px,285px);gap:0;align-items:stretch}
@@ -63,7 +63,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid #4b5680;border
 .studio .tree-row{border:1px solid transparent;border-radius:10px;margin:0;padding:4px;gap:4px;transition:background .15s,border-color .15s}
 .studio .tree-row:hover,.studio .tree-row.selected{background:#263451;border-color:#655c9b}.drag-grip{color:#8799b6;cursor:grab;padding:3px;user-select:none}
 .studio .tree-select{background:transparent;color:var(--text);padding:6px;border:0;min-width:0;overflow-wrap:anywhere}
-.move-tools{display:flex;gap:2px}.move-tools button{border:0;background:transparent;color:var(--muted);padding:4px;font-size:12px}
+.move-tools{display:flex;gap:8px}.move-tools button{border:0;background:transparent;color:var(--muted);padding:4px;font-size:12px}
 .studio button:disabled{opacity:.42;cursor:default}.tree-row.dragging{opacity:.5}.tree-row.drop-target{border-top:2px solid #bcaaff}
 .add-section-box{margin-top:16px;display:grid;gap:8px}.add-section-box button{width:100%}
 .studio .editor-canvas{border:0;border-radius:0;min-height:410px;overflow:auto;padding:16px;background:radial-gradient(ellipse at 50% 0%,#263955,#0b1525 70%)}
@@ -1413,3 +1413,21 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .managerHome>:not([data-scope]){flex:1 1 100%;min-width:0}
 .managerHome article form{display:grid;gap:10px}
 .managerHome label,.managerHome input{min-width:0;width:100%}
+
+/* Espacement des actions et des champs sur les petits écrans */
+.welcomeAccess,.inboxPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.welcomeAccess>button,.welcomeAccess [data-open-company] button{min-height:48px;width:100%}
+.welcomeAccess .enroll83{margin:0;min-width:0}
+.welcomeAccess [data-open-company],.welcomeAccess [data-open-company] label{display:grid;min-width:0;gap:8px}
+.welcomeAccess [data-open-company]{gap:14px;margin-top:12px}
+.welcomeAccess [data-open-company] :is(input,select){min-width:0;width:100%;font-size:1rem}
+.inboxPanel label.check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.inboxPanel label.check input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:#805aff}
+.managerList>[data-invite],.outlook>button,#connected-area p+button{margin-top:12px}
+#connected-area .inventory .owner-tools[hidden],#sellP[hidden],.welcomeAccess button[hidden]{display:none}
+#connected-area .order-list>[data-create]{margin-block:10px 12px}
+#connected-area .order-list .order-shortcuts{margin-block:12px}
+#connected-area :is(input,select,textarea,button,summary){scroll-margin-block:88px 112px}
+@media(max-width:680px){
+ .welcomeAccess :is(input,select,textarea),#connected-area :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px}
+}
