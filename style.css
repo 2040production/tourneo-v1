@@ -1424,7 +1424,8 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .shop-access .shopCustomize,.inventory [data-jump-stock]{display:block;width:100%;margin-block:12px;min-height:46px}
 .shop-access .shopCustomize,.shop-access .shopCustomize+small{grid-column:1/-1}
 .shop-access .shopCustomize+small{display:block;color:#cad9ee;line-height:1.5}
-.shop-access .shopCustomize{margin:0}
+.shop-access .shopCustomize{margin:0 0 8px}
+.settlements #settlement-summary>button{margin-top:12px}
 .v1-admin .dispatch-board:has(.simplePlan)>h2{display:none}
 #visual-editor,.inventory [data-action=move]{scroll-margin-block:90px 108px}
 .inventory [data-action=move] .movePreview{margin:0}
