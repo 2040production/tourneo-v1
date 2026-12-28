@@ -1413,6 +1413,11 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .managerHome>:not([data-scope]){flex:1 1 100%;min-width:0}
 .managerHome article form{display:grid;gap:10px}
 .managerHome label,.managerHome input{min-width:0;width:100%}
+.routeSpace [data-order] [data-incident]{width:100%;margin-block:10px;min-height:46px}
+.issueDialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere}
+.issueDialog form :is(button,select){min-height:46px;width:100%;font-size:1rem}
+.trip-info [data-send] textarea{min-height:96px}
+.trip-info [data-send]+[role=status]:not(:empty){margin:12px 0;color:#9ae9d5}
 .grantCount,.movePreview,.balanceHelp,.routeHint{
  background:#142843;color:#e5efff;border:1px solid #42597a;
  border-radius:12px;padding:12px;line-height:1.55;overflow-wrap:anywhere
