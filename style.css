@@ -1368,3 +1368,24 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
  .v1-admin .outlook{padding-block:0;margin:6px 0}
  .v1-admin .outlook summary{min-height:44px;padding:10px 0}
 }
+
+/* Compact checkout keeps the confirmation above the mobile navigation. */
+[data-counter] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+[data-counter] > * {grid-column:1/-1;min-width:0;margin:0}
+[data-counter] label:has(input) {grid-column:auto}
+[data-counter] input,[data-counter] select {width:100%;min-width:0}
+[data-counter] [role=alert]:empty {display:none}
+[data-counter] button {min-height:48px}
+
+.managerFields{padding:10px;border:1px solid #53617b;border-radius:16px;min-width:0;margin:12px 0}
+.managerFields>div,.managerHome{display:flex;flex-wrap:wrap;gap:10px}
+.managerFields>div button{flex:1 1 124px}
+.managerFields label{display:flex!important;align-items:center;gap:12px;padding:10px 4px;min-height:48px;border-bottom:1px solid #ffffff20;cursor:pointer}
+.managerFields label input[type=checkbox]{appearance:auto;width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:#805aff}
+.managerFields small{display:block;color:#becce4;font-size:.88rem;margin-top:3px}
+.managerList summary{padding:14px 0;cursor:pointer}
+.managerList details,.managerHome article{border-top:1px solid #ffffff24;padding:10px 0;overflow-wrap:anywhere}
+.managerHome>[data-scope]{flex:1 1 180px}
+.managerHome>:not([data-scope]){flex:1 1 100%;min-width:0}
+.managerHome article form{display:grid;gap:10px}
+.managerHome label,.managerHome input{min-width:0;width:100%}
