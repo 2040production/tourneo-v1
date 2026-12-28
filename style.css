@@ -35,9 +35,9 @@ dialog{background:var(--panel);color:var(--text);border:1px solid #4b5680;border
 .visual-editor{margin-top:16px}.editor-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .editor-grid{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr) minmax(210px,290px);gap:12px;align-items:start}
 .editor-tree,.editor-controls{position:sticky;top:10px;margin:0;padding:14px;min-width:0}.editor-tree .lead{font-size:12px;margin:5px 0 10px}.tree-row{display:flex;gap:3px;align-items:center;margin:5px 0}.tree-row button{padding:7px}.tree-select{flex:1;text-align:left;background:#18283e;border-color:transparent;font-size:12px}.tree-select.selected{border-color:#9c88ff;background:#30305a}.editor-tree label{margin:12px 0 5px}.editor-controls form{margin-top:10px}.editor-canvas{min-width:0;background:#0b1525;border:1px solid var(--border);border-radius:18px;padding:12px;min-height:300px;overflow:auto}.preview-frame{max-width:100%;margin:auto;transition:width .2s}.preview-frame.mobile{width:360px}.global-settings summary{cursor:pointer;font-weight:700}.global-settings form{margin-top:12px}
-.shop-block{margin:10px 0}.shop-block.tone-accent{background:color-mix(in srgb,var(--shop-accent),var(--shop-background) 72%);border-radius:var(--shop-radius);padding:10px}.shop-block.tone-surface,.shop-content{background:var(--shop-surface);border-radius:var(--shop-radius);padding:14px}.shop-content p{white-space:pre-wrap;overflow-wrap:anywhere}.image-text{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.image-text img{width:min(180px,100%);border-radius:10px}.shop-divider{border:0;border-top:1px solid color-mix(in srgb,var(--shop-text),transparent 75%)}.shop-block .shop-products.cards{grid-template-columns:repeat(var(--block-columns,auto-fit),minmax(min(110px,100%),1fr))}
+.shop-block{margin:10px 0}.shop-block.tone-accent{background:color-mix(in srgb,var(--shop-accent),var(--shop-background) 72%);border-radius:var(--shop-radius);padding:10px}.shop-block.tone-surface,.shop-content{background:var(--shop-surface);border-radius:var(--shop-radius);padding:14px}.shop-content p{white-space:pre-wrap;overflow-wrap:anywhere}.image-text{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.image-text img{width:min(180px,100%);border-radius:10px}.shop-divider{border:0;border-top:1px solid color-mix(in srgb,var(--shop-text),transparent 75%)}.shop-block .shop-products.cards{grid-template-columns:repeat(var(--block-columns,auto-fit),minmax(min(var(--catalog-min,110px),100%),1fr))}
 @media(max-width:1100px){.editor-grid{grid-template-columns:minmax(150px,200px) minmax(0,1fr)}.editor-controls{grid-column:1/-1;position:static}}
-@media(max-width:720px){.editor-grid{display:flex;flex-direction:column}.editor-tree,.editor-controls,.editor-canvas{position:static;width:100%}.editor-canvas{order:3}.editor-toolbar .actions{gap:5px}.editor-toolbar button{font-size:12px;padding:8px}.shop-block .shop-products.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.editor-grid{display:flex;flex-direction:column}.editor-tree,.editor-controls,.editor-canvas{position:static;width:100%}.editor-canvas{order:3}.editor-toolbar .actions{gap:5px}.editor-toolbar button{font-size:12px;padding:8px}}
 .shop-cta{display:inline-block;margin-top:12px;padding:9px 14px;border-radius:var(--shop-radius);background:var(--shop-accent);color:#fff;text-decoration:none;font-weight:650}
 .shop-content video{max-width:100%;border-radius:var(--shop-radius)}.preview-frame .inspected{outline:2px solid #a798ff;outline-offset:2px}.preview-frame [data-section]{cursor:pointer}.editor-toolbar .active{border-color:#a798ff;background:#30305a}
 .shop-block.spacing-compact{margin:4px 0}.shop-block.spacing-large{margin:24px 0}
@@ -1039,11 +1039,30 @@ dialog.contacts68{box-sizing:border-box;width:min(620px,96vw);max-width:96vw;max
 .storefront:not(.art-none) .shop-product h3{margin-block:6px;letter-spacing:-.025em;font-size:16px}
 .storefront:not(.art-none) .shop-product small{opacity:1;color:var(--shop-mutedColor)}
 .storefront:not(.art-none) .shop-product b{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.storefront .shop-search input{font-size:max(16px,1rem);min-height:44px}
+.storefront .shop-search input::placeholder{color:var(--shop-mutedColor);opacity:1}
+.storefront .shop-brand strong{min-width:0;overflow-wrap:anywhere}
+.storefront .shop-mark{flex:none}
+@container shop (min-width:521px){
+ .shop-block .shop-products.cards{--catalog-min:174px}
+}
 @container shop (max-width:520px){
- .storefront .shop-hero:has(.shop-art),.storefront.art-flora .shop-hero:has(.shop-art){display:flex;flex-direction:column;align-items:stretch;gap:16px;padding:20px}
- .storefront .shop-hero .shop-art{height:clamp(98px,37cqi,162px);width:100%;margin:auto}
- .storefront.scale-large .shop-hero h2{font-size:clamp(26px,9cqi,42px)}
- .storefront .hero-copy p{margin-top:10px}
+ .shop-block .shop-products.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .storefront .shop-hero:has(.shop-art),.storefront.art-flora .shop-hero:has(.shop-art){grid-template-columns:minmax(0,1fr) 26%;gap:10px;padding:16px}
+ .storefront .shop-hero .shop-art,.storefront.art-flora .shop-hero .shop-art{grid-column:2;max-height:112px}
+ .storefront.art-flora .shop-hero:has(.shop-art) .hero-copy{grid-column:1}
+ .storefront.scale-large .shop-hero h2{font-size:clamp(24px,8cqi,36px)}
+ .storefront .hero-copy p{margin-block:8px 0;line-height:1.4}
+ .storefront .shop-hero:has(.shop-art) .shop-cta{margin-top:12px;padding-inline:10px;justify-content:center;max-width:100%}
+ .storefront .shop-section-title{margin:16px 0 10px}
+ .storefront .shop-section-title h2{margin-block:3px 10px}
+ .storefront .shop-products.list .shop-product{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:start}
+ .storefront .shop-products.list :is(img.product-image,.product-symbol){grid-column:1;grid-row:1 / span 2}
+ .storefront .shop-products.list .shop-product>div{grid-column:2;min-width:0}
+ .storefront .shop-products.list .shop-product:has(video)>:is(video,div){grid-column:1/-1}
+ .storefront .shop-products.list :is(.offer-tag,[data-buy],.shop-empty){grid-column:1/-1;margin:0}
+ .storefront .shop-products.list .shop-price b{margin:0}
+ .storefront .shop-products.list [data-buy]{min-height:46px}
 }
 .studio{container-name:studio}
 .studio{--studio-line:#323440;--studio-active:#b9acff;font-family:Manrope,sans-serif}
