@@ -1465,3 +1465,12 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 @media(max-width:680px){
  .welcomeAccess :is(input,select,textarea),#connected-area :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px}
 }
+
+.coach79,.studio .preview-frame{scroll-margin-block:96px}
+.guideFields{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px}
+.guideFields:not(:empty){margin-bottom:16px}
+.guideFields input{min-height:44px;width:100%;min-width:0}
+.guideFields .studio-styles{grid-auto-rows:max-content;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+.studio .publishBelow{width:100%;margin-block:16px;min-height:48px}
+.studio .publishBelow[hidden],.studio .studio-assist details[hidden]{display:none}
+.coach79 .guide-actions button{white-space:normal;min-height:44px}
