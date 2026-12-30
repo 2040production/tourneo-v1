@@ -1,4 +1,4 @@
-import {actor,rpc} from './supabase-client.js?v=84302ec46ffbacf7';
+import {actor,rpc} from './supabase-client.js?v=c0693fff3e2a96e2';
 
 const prefix='Message chiffré · ';
 const utf8=new TextEncoder();
@@ -52,9 +52,50 @@ export function protectedRoom(form,args){
  const user=actor(),files=new Map(),plain=new Map();
  let init,last='',ready=false,review=false,updated=0;
  const legacy=' Les anciens messages non chiffrés sont signalés.';
+ const limits=new Map([[0,'Sans limite'],[1,'1 heure'],[24,'24 heures'],[168,'7 jours'],[720,'30 jours']]);
+ const deadlines=new Map();
+ let hideHours=0,localKey='',saving=false;
+ const panel=document.createElement('section');
+ panel.className='expiryBox';panel.hidden=true;
+ panel.innerHTML='<span></span><details><summary>Messages éphémères</summary><p></p><label><span></span><select data-retention></select></label><button type="button" class="secondary">Enregistrer le délai</button><small role="status"></small></details>';
+ box.after(panel);
+ const label=panel.firstElementChild,settings=panel.querySelector('details'),select=panel.querySelector('select'),apply=panel.querySelector('button'),feedback=panel.querySelector('small');
+ for(const [key,name] of limits)select.add(new Option(name,String(key)));
+ function policy(state,pin,pub){
+  if(!limits.has(state.hours))return;
+  panel.hidden=false;
+  const personal=state.role==='Client';
+  settings.hidden=!personal&&!state.canSet;
+  if(personal&&!localKey){
+   localKey=pin+'.hideHours';
+   try{const h=Number(localStorage.getItem(localKey));if(limits.has(h))hideHours=h}catch{}
+  }
+  const shop=state.hours?'Suppression après '+limits.get(state.hours):'Conservation sans limite';
+  label.textContent=shop+' · Nouveaux messages et fichiers'+(hideHours?' · Masqués ici après '+limits.get(hideHours):'');
+  if(settings.hidden||saving)return;
+  if(!settings.open)select.value=String(personal?hideHours:state.hours);
+  panel.querySelector('label span').textContent=personal?'Masquer sur cet appareil après':'Durée pour toute la boutique';
+  panel.querySelector('p').textContent=personal?'Ce réglage masque les messages de cette discussion sur cet appareil. Il ne prolonge pas leur durée de conservation.':'Toutes les commandes et discussions internes sont concernées. Les messages déjà envoyés gardent leur délai. Les statuts et données de vente sont conservés.';
+  apply.onclick=async()=>{
+   if(saving)return;
+   const h=Number(select.value);
+   if(!personal&&!confirm('Appliquer à toute la boutique pour les prochains messages et fichiers ? '+(h?'Suppression définitive après '+limits.get(h)+'.':'Conservation sans limite.')))return;
+   saving=apply.disabled=select.disabled=true;
+   feedback.textContent='Enregistrement…';
+   try{
+    if(personal){localStorage.setItem(localKey,String(h));hideHours=h}
+    else state=await call({pub,retention:h,read:[]});
+    if(!personal&&state.hours!==h)throw Error();
+    saving=false;policy(state,pin,pub);
+    feedback.textContent='Délai enregistré.';
+    last='';updated=0;
+   }catch{feedback.textContent='Délai non enregistré. Réessayez.'}
+   finally{saving=apply.disabled=select.disabled=false}
+  };
+ }
  async function prepare(){
   if(!crypto.subtle||!indexedDB)throw Error('Navigateur incompatible');
-  const lib=await import('./openpgp.js?v=84302ec46ffbacf7');
+  const lib=await import('./openpgp.js?v=c0693fff3e2a96e2');
   const id=await hash(JSON.stringify([location.origin,location.pathname,args.p_order,args.p_tour,args.p_token||user,args.p_token?.startsWith('account:')?user:null]));
   return {lib,...await identity(lib,id)};
  }
@@ -74,6 +115,8 @@ export function protectedRoom(form,args){
    for(const d of list)if(await hash(d.pub)!==d.id)throw Error('Clé incorrecte');
    const code=await hash(JSON.stringify([state.room,devices]));
    const pin='tourneo.chat.code.'+await hash(pub);
+   policy(state,pin,pub);
+   for(const [id,expiry] of Object.entries(state.deadlines||{}))deadlines.set(id,Date.parse(expiry));
    const prior=localStorage.getItem(pin);
    const changed=!!prior&&prior!==code;
    if(changed)review=true;
@@ -121,7 +164,16 @@ export function protectedRoom(form,args){
  }
  async function decode(messages){
   await sync(messages);
-  return messages.map(m=>{
+  const visible=new Set(messages.map(nonce));
+  for(const [n,x] of plain)if(!visible.has(n)){plain.delete(n);files.delete(String(x.id));deadlines.delete(n)}
+  return messages.filter(m=>{
+   const n=nonce(m);
+   if(m.author==='TOURNEO')return true;
+   if(deadlines.get(n)<=Date.now()||(hideHours&&Date.parse(m.sent_at||m.at)+hideHours*3600000<=Date.now())){
+    plain.delete(n);files.delete(String(m.id));return false;
+   }
+   return true;
+  }).map(m=>{
    const n=nonce(m),x=plain.get(n);
    if(!n)return {...m,body:(m.author==='TOURNEO'?'[Statut de livraison] ':'[Message non chiffré] ')+m.body};
    return {...m,...(x&&x.id===m.id?x:{body:'Message chiffré indisponible sur cet appareil.',locked:true})};

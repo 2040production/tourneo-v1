@@ -1525,3 +1525,9 @@ details.tradeBook:not([open]){display:block}
 .sellerDay summary{cursor:pointer;min-height:44px}
 .tillTotals{gap:6px}
 .expressSale p:empty,.sellerDay p:empty{display:none}
+
+.expiryBox{margin:0 0 12px;padding:10px 12px;background:#151f36;border:1px solid #414a72;border-radius:14px;color:#e4e6ff;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.expiryBox [hidden],.expiryBox[hidden]{display:none!important}
+.expiryBox summary{cursor:pointer;min-height:44px;padding:12px 0;color:#d4c3ff;font-weight:650}
+.expiryBox select,.expiryBox button{display:block;width:100%;min-height:44px;margin:6px 0 10px}
+.expiryBox small{color:#d4ffe6}
