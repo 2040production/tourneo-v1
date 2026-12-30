@@ -1,4 +1,4 @@
-import {actor,rpc} from './supabase-client.js?v=c0693fff3e2a96e2';
+import {actor,rpc} from './supabase-client.js?v=682a0357d28ac3fa';
 
 const prefix='Message chiffré · ';
 const utf8=new TextEncoder();
@@ -71,11 +71,11 @@ export function protectedRoom(form,args){
    try{const h=Number(localStorage.getItem(localKey));if(limits.has(h))hideHours=h}catch{}
   }
   const shop=state.hours?'Suppression après '+limits.get(state.hours):'Conservation sans limite';
-  label.textContent=shop+' · Nouveaux messages et fichiers'+(hideHours?' · Masqués ici après '+limits.get(hideHours):'');
+  label.textContent=shop+' · Nouveaux messages et fichiers'+(hideHours?state.hours&&hideHours>=state.hours?' · Le délai de la boutique passe en premier.':' · Masqués ici après '+limits.get(hideHours):'');
   if(settings.hidden||saving)return;
   if(!settings.open)select.value=String(personal?hideHours:state.hours);
   panel.querySelector('label span').textContent=personal?'Masquer sur cet appareil après':'Durée pour toute la boutique';
-  panel.querySelector('p').textContent=personal?'Ce réglage masque les messages de cette discussion sur cet appareil. Il ne prolonge pas leur durée de conservation.':'Toutes les commandes et discussions internes sont concernées. Les messages déjà envoyés gardent leur délai. Les statuts et données de vente sont conservés.';
+  panel.querySelector('p').textContent=personal?'Ce réglage masque les messages de cette discussion sur cet appareil. Le délai le plus court s’applique. Les copies déjà téléchargées ne sont pas supprimées.':'Toutes les commandes et discussions internes sont concernées. Les messages déjà envoyés gardent leur délai. Les statuts et données de vente sont conservés.';
   apply.onclick=async()=>{
    if(saving)return;
    const h=Number(select.value);
@@ -95,7 +95,7 @@ export function protectedRoom(form,args){
  }
  async function prepare(){
   if(!crypto.subtle||!indexedDB)throw Error('Navigateur incompatible');
-  const lib=await import('./openpgp.js?v=c0693fff3e2a96e2');
+  const lib=await import('./openpgp.js?v=682a0357d28ac3fa');
   const id=await hash(JSON.stringify([location.origin,location.pathname,args.p_order,args.p_tour,args.p_token||user,args.p_token?.startsWith('account:')?user:null]));
   return {lib,...await identity(lib,id)};
  }
