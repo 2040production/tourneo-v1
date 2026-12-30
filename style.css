@@ -497,7 +497,7 @@ label.no-recovery input{width:18px;height:18px;min-height:0;flex:none;margin-top
 .assist-tools .start-guide{scroll-margin-top:84px}
 .v1-home .v1-work [data-loading]{display:contents}
 .v1-home .v1-work [data-loading]::after{content:"";display:block;margin-top:16px;height:188px;border-radius:14px;background:linear-gradient(110deg,#213453,#302e60,#213453)}
-@media(max-width:480px){.v1-home .v1-work [data-loading]::after{height:264px}}
+@media(max-width:480px){.v1-home .v1-work [data-loading]::after{height:146px}}
 .v1-work .work-grid{grid-auto-rows:1fr;gap:9px}
 .v1-work .work-tile{min-height:68px;border-radius:14px;background:#111f34;color:#dce7fa;box-shadow:none;line-height:1.35;padding:12px}
 .v1-work .work-tile.has-items{background:#282f53;border-color:#857bd1;color:white}
