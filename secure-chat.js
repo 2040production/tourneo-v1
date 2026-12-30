@@ -1,4 +1,4 @@
-import {actor,rpc} from './supabase-client.js?v=304d2d07a04337e4';
+import {actor,rpc} from './supabase-client.js?v=84302ec46ffbacf7';
 
 const prefix='Message chiffré · ';
 const utf8=new TextEncoder();
@@ -54,7 +54,7 @@ export function protectedRoom(form,args){
  const legacy=' Les anciens messages non chiffrés sont signalés.';
  async function prepare(){
   if(!crypto.subtle||!indexedDB)throw Error('Navigateur incompatible');
-  const lib=await import('./openpgp.js?v=304d2d07a04337e4');
+  const lib=await import('./openpgp.js?v=84302ec46ffbacf7');
   const id=await hash(JSON.stringify([location.origin,location.pathname,args.p_order,args.p_tour,args.p_token||user,args.p_token?.startsWith('account:')?user:null]));
   return {lib,...await identity(lib,id)};
  }
