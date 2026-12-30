@@ -1502,6 +1502,11 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .quickItems [data-open-ticket]{width:100%;position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));background:#473bb4;color:white}
 .quickItems [data-charge]{scroll-margin-block:110px}
 .orderChat{display:block;width:100%;margin-block:12px;min-height:46px}
+.chatShield{display:flex;align-items:flex-start;gap:10px;padding:12px;margin:12px 0;color:#e3ddff;background:#262346;border:1px solid #554b88;border-radius:14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.chatShield>div{min-width:0}
+.chatShield svg{width:18px;height:18px;flex:none;margin-top:2px}
+.chatShield small,.chatShield code{display:block;color:#e3ddff}
+.chatShield summary{padding:10px 0;cursor:pointer;font-size:13px}
 .v1-work .setupOptions summary{cursor:pointer;min-height:46px;padding:12px 0;color:#d0caff}
 .v1-work .setupOptions button,.firstProduct button{width:100%;min-height:46px;white-space:normal}
 .firstProduct{display:grid;gap:12px;overflow-wrap:anywhere;scroll-margin-top:84px}
