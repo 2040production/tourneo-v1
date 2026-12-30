@@ -1497,6 +1497,11 @@ body:has(.deliveryNav) .v1-admin:not(.driving){padding-bottom:0}
 .quickLine button,.quickLine input{padding:7px;min-width:0;min-height:44px;text-align:center}
 .quickItems [data-open-ticket]{width:100%;position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));background:#473bb4;color:white}
 .quickItems [data-charge]{scroll-margin-block:110px}
+.orderChat{display:block;width:100%;margin-block:12px;min-height:46px}
+.saleCorrections summary{padding:14px 4px;cursor:pointer;overflow-wrap:anywhere}
+.saleCorrections details{margin-block:12px;background:#142442;border-radius:14px;padding:0 12px}
+.saleCorrections form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-bottom:14px}
+.saleCorrections :is(select,input,button){min-width:0;max-width:100%;min-height:44px;font-size:1rem}
 .tradeBook,.tradeBook form,.tradeBook details[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;overflow-wrap:anywhere}
 details.tradeBook:not([open]){display:block}
 .tradeBook summary{padding:14px 8px;cursor:pointer;background:#172843;color:#fff;border-radius:12px}
