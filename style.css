@@ -1559,3 +1559,14 @@ details.tradeBook:not([open]){display:block}
 .caliCatalog .caliRate:nth-child(odd){background:#8192a511}
 .caliCatalog .caliRate strong{text-align:left}
 .caliCatalog .caliRate small{display:block;font-weight:600}
+.v1-admin .caliOrders{min-width:0;margin:12px 0;overflow-wrap:anywhere}
+.caliOrders summary{cursor:pointer;padding:10px 0;font-weight:650}
+.caliOrders>summary small{display:inline-block;font-size:.81rem;font-weight:600;padding:4px 9px;border-radius:20px;background:#8192a521;margin-left:6px}
+.caliOrders .coTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end;gap:12px}
+.caliOrders .coTools>*{min-width:0;margin:0}
+.caliOrders select,.caliOrders input{max-width:100%;width:100%;min-width:0}
+.caliOrders .coRows details{border:0;border-top:1px solid #8794a544;padding:3px 0}
+.caliOrders .coRows small{display:block;font-weight:500;line-height:1.55}
+.caliOrders .coPages:not([hidden]),.caliOrders .coLine{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0}
+.caliOrders .coPages button{width:auto;margin:0}
+.caliOrders [role=note]{border-left:3px solid #cb8528;padding-left:10px;font-weight:600}
