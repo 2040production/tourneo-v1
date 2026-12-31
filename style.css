@@ -1531,3 +1531,19 @@ details.tradeBook:not([open]){display:block}
 .expiryBox summary{cursor:pointer;min-height:44px;padding:12px 0;color:#d4c3ff;font-weight:650}
 .expiryBox select,.expiryBox button{display:block;width:100%;min-height:44px;margin:6px 0 10px}
 .expiryBox small{color:#d4ffe6}
+
+.simplePlan .planStop{padding:10px 0;border-bottom:1px solid #ffffff24}
+
+.simplePlan .planStop>div,.simplePlan .planActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+
+.simplePlan .planStop select{flex:1 1 135px;min-width:0;max-width:100%}
+.simplePlan :is(.planStop,.planAdd,.planActions,li,summary){min-width:0;overflow-wrap:anywhere;scroll-margin-block:90px 130px}
+.simplePlan .planStop .check{min-height:44px;display:flex;align-items:center;gap:8px}
+.simplePlan .planStop input[type=checkbox]{flex:none}
+.simplePlan :is(button,input,select){scroll-margin-block:88px 140px}
+
+#content .simplePlan :is(.planStop,.planActions) button{width:auto;margin:0;padding:8px 12px;min-height:44px;font-size:14px}
+
+#content .simplePlan [data-remove-stop]{color:#ffd2d4;border-color:#a96378;background:#392338}
+
+.simplePlan .planAdd{font-weight:600}
