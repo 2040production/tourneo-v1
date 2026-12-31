@@ -1547,3 +1547,15 @@ details.tradeBook:not([open]){display:block}
 #content .simplePlan [data-remove-stop]{color:#ffd2d4;border-color:#a96378;background:#392338}
 
 .simplePlan .planAdd{font-weight:600}
+.v1-admin .caliCatalog{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.caliCatalog>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.caliCatalog>header h2{margin-bottom:4px}
+.caliCatalog>header button{width:auto;margin:0}
+.caliCatalog [role=status],.caliCatalog small{font-size:.87rem;line-height:1.55}
+.caliCatalog details{padding:0;border:0;border-top:1px solid #8794a544}
+.caliCatalog summary{cursor:pointer;font-weight:650;padding:14px 0}
+.caliCatalog summary span{display:inline-block;margin-left:6px;padding:3px 9px;border-radius:20px;background:#8192a521;font-size:.81rem}
+.caliCatalog .caliRate{display:grid;grid-template-columns: minmax(70px,1fr) 3fr;gap:8px;padding:10px 12px;border-radius:8px;text-align:right}
+.caliCatalog .caliRate:nth-child(odd){background:#8192a511}
+.caliCatalog .caliRate strong{text-align:left}
+.caliCatalog .caliRate small{display:block;font-weight:600}
