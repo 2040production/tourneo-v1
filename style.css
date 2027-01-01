@@ -2366,3 +2366,73 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 .deliveryInbox.settleDelivery input{width:100%;min-width:0;padding:12px 14px;font-size:26px;font-weight:700;color:#99efd4;font-variant-numeric:tabular-nums}
 .deliveryInbox.settleDelivery button{width:100%;min-height:46px;font-size:15px;line-height:1.35}
 .deliveryInbox.settleDelivery small{color:#c3d1e6;line-height:1.45}
+
+/* Fiches livreurs */
+#connected-area .driverProfile[data-driver-account]{padding:0;overflow-wrap:anywhere;scroll-margin-top:90px;background:#101e31;border:1px solid #354c69}
+#connected-area .driverProfile[open]{border-color:#605d98;background:linear-gradient(155deg,#1d2c49,#101e31 380px)}
+#connected-area .driverProfile summary{cursor:pointer;list-style:none;line-height:1.35}
+.driverProfile summary::-webkit-details-marker{display:none}
+#connected-area .driverProfile>.driverName{display:flex;align-items:center;gap:12px;padding:14px;min-height:74px}
+.driverProfile .driverInitial{display:grid;place-items:center;flex:none;width:42px;height:42px;background:linear-gradient(140deg,#9481f6,#4d56be);border:1px solid #c5b6ff70;border-radius:14px;color:#fff;font-size:19px;font-weight:800}
+.driverIdentity{flex:1;min-width:0}
+.driverIdentity strong{display:block;color:#f4f7ff;font-size:18px;letter-spacing:-.03em}
+.driverProfile .driverIdentity small{display:block;font-weight:500;color:#b5c5dc;font-size:13px;margin-top:3px}
+.driverProfile small.onDuty{color:#86e6ce}
+.onDuty:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;vertical-align:2px;margin-right:6px}
+.driverChevron{color:#cdbfff;font-size:22px;line-height:1}
+.driverProfile[open] .driverChevron{transform:rotate(180deg)}
+#connected-area .driverProfile .driverBody{padding:0 12px 12px;margin:0;display:block;background:none;border:0;container-type:inline-size}
+.driverBody:empty{display:none}
+.driverBalances,.driverStats,.driverTabs{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));font-variant-numeric:tabular-nums}
+#connected-area .driverProfile .driverBalances button{background:linear-gradient(130deg,#164343,#133237);color:#91f0d7;border:1px solid #2d6663;text-align:left;display:grid;gap:5px;border-radius:15px;margin:0;padding:13px;min-width:0;font-size:13px;line-height:1.3}
+#connected-area .driverProfile .driverBalances button+button{background:linear-gradient(130deg,#383465,#232645);border-color:#575387;color:#d4cbff}
+.driverBalances strong{color:#fff;font-size:clamp(17px,5.7cqw,26px);letter-spacing:-.035em}
+.driverBalances small{font-size:12px;color:#d0daeb;font-weight:500}
+.driverTabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#0a1525;border:1px solid #31425e;padding:4px;border-radius:15px;margin:14px 0}
+#connected-area .driverProfile .driverTabs button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;padding:8px 1px;margin:0;min-width:0;background:transparent;border:1px solid transparent;box-shadow:none;color:#b1c2d9;border-radius:11px}
+#connected-area .driverProfile .driverTabs button[aria-pressed=true]{color:white;background:#393569;border-color:#8175c5}
+.driverTabs .icon{width:19px;height:19px}
+#connected-area .driverProfile [data-pane][hidden],#connected-area .driverProfile [hidden]{display:none!important}
+#connected-area .driverProfile [data-pane] h3{font-size:16px;line-height:1.3;color:#edf4ff;margin:18px 0 9px;letter-spacing:-.02em}
+#connected-area .driverProfile [data-pane] p{font-size:14px;line-height:1.5;margin:8px 0}
+.driverProfile .driverStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:16px 0}
+.driverStats span{text-align:center;color:#bdcbe1;font-size:12px;font-weight:600}
+.driverStats span+span{border-left:1px solid #40516a}
+.driverStats b{display:block;color:#c5b9ff;font-size:22px;line-height:1.3}
+.driverStats span:nth-child(2) b{color:#83dfff}
+.driverStats span:last-child b,.driverProfile b.plus{color:#8be8c6}
+.driverProfile b.minus,.driverProfile .driverWarning{color:#ffcf99}
+.driverProfile .driverQuiet,.driverProfile [data-pane] small{color:#b4c6df;line-height:1.5}
+#connected-area .driverProfile [data-pane]>details{background:#15263e;border:1px solid #324866;border-radius:13px;padding:0 12px;margin:8px 0}
+#connected-area .driverProfile [data-pane]>details[open]{padding-bottom:12px;border-color:#636599}
+#connected-area .driverProfile [data-pane]>details>summary{display:flex;align-items:center;gap:8px;padding:12px 0;font-size:14px;min-height:48px;color:#edf4ff}
+.driverProfile [data-pane]>details>summary:after{content:'＋';color:#bbbdff;margin-left:auto}
+.driverProfile [data-pane]>details[open]>summary:after{content:'−'}
+.driverProfile :is(.driverProduct,.driverRoute)>summary>span{flex:1}
+.driverProfile summary small,.driverProfile .driverRow small{display:block;font-size:12px;font-weight:500}
+.driverProfile summary b,.driverProfile .driverRow b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.driverProfile .driverRow,.driverProfile .driverOrder{border-top:1px solid #394d69;padding:12px 0;font-size:14px}
+.driverProfile .driverRow{display:grid;align-items:start;gap:8px;grid-template-columns:minmax(0,1fr) fit-content(45%)}
+.driverProfile .driverRow strong{font-weight:650;line-height:1.3}
+.driverProfile .driverRow small{margin-top:4px}
+#connected-area .driverProfile form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0 0}
+#connected-area .driverProfile form :is(button,input,select){margin:0;width:100%;min-height:44px}
+#connected-area .driverProfile input[type=search]{width:100%;min-height:46px}
+@container(max-width:310px){
+ #connected-area .driverProfile .driverBalances button{padding:10px 8px;font-size:12px}
+ .driverBalances small{font-size:11px}
+ #connected-area .driverProfile .driverTabs button{font-size:11px}
+ .driverStats span{font-size:11px}
+}
+@container(min-width:660px){
+ #connected-area .driverProfile .driverTabs button{flex-direction:row;gap:8px;min-height:46px;font-size:15px}
+ #connected-area .driverProfile .driverBalances button{padding:18px 22px}
+ #connected-area .driverProfile form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+}
+#connected-area .driverProfile output.balancePreview{display:block;white-space:pre-line;padding:10px 12px;border-radius:12px;background:#143a3c;color:#b1f4de;font-size:14px;font-weight:650}
+#connected-area .driverProfile output.balancePreview:empty{display:none}
+#connected-area .driverProfile .driverStats span{line-height:1.35;padding:0 3px}
+#connected-area .driverProfile .driverStats b{margin-bottom:4px}
+#connected-area .driverProfile [data-pane=cash]:has(.driverLog[open]) .driverLog~:is(h3,.driverRow,.driverQuiet){display:none}
+#connected-area .driverProfile [data-pane]>details:has(>form[data-money])>summary{color:#d8d1ff}
+#connected-area .driverProfile .driverTabs button:focus-visible{outline:2px solid #b2d8ff;outline-offset:1px}
