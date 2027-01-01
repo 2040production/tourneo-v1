@@ -1678,3 +1678,20 @@ body:has(.entryHome) .auth64{max-width:560px;margin:24px auto}
 .sellerHome .payBar~.homeRow span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
 .sellerHome .payBar i:nth-child(2),.sellerHome .payBar+.homeRow+.homeRow span:before{background:#65dec7}
 .sellerHome .payBar i:last-child,.sellerHome .payBar~.homeRow:last-child span:before{background:#ffbf78}
+
+.orderAccess{margin:0 0 12px}
+.orderAccess>button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0}
+.orderAccess>button svg{width:20px;height:20px}
+.orderAccess .caliOrders{padding:8px 14px;border-color:#58689e}
+.orderAccess .caliOrders>summary{color:#c4caff}
+.teamOverview{overflow-wrap:anywhere}
+.teamOverview>button{width:100%;margin:5px 0}
+.teamOverview small{display:block;color:#b9c9e3;line-height:1.45;margin:5px 0}
+.teamOverview details{border-top:1px solid #33455d;margin:10px 0}
+.teamOverview summary{padding:10px 0;cursor:pointer}
+.teamOverview details p{margin:6px 0}
+.teamStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.teamStats div{display:grid;align-content:space-between;gap:7px;background:#101e34;border:1px solid #33455d;padding:12px;border-radius:14px;font-size:14px}
+.teamStats strong{font-size:clamp(16px,4.7vw,22px);font-variant-numeric:tabular-nums;color:#96ecde}
+.teamStats div:nth-child(n+3) strong{color:#ffd39e}
+@media(min-width:950px){.teamStats{grid-template-columns:repeat(4,minmax(0,1fr))}}
