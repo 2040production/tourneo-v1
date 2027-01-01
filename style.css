@@ -2447,31 +2447,13 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 @container(min-width:650px){#connected-area .sectionMenu button{flex-direction:row;gap:8px;font-size:15px;min-height:46px}}
 
 
-#connected-area :is(.teamDirectory,.managerList,.roleLibrary){min-width:0;overflow-wrap:anywhere;grid-column:1/-1}
-#connected-area :is(.teamDirectory,.roleLibrary,.managerList) h2{color:#91ecdb;font-size:21px;margin:0 0 12px}
-.teamPerson,.roleLibrary header,.roleActions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#connected-area :is(.teamDirectory,.managerList){min-width:0;overflow-wrap:anywhere;grid-column:1/-1}
+#connected-area :is(.teamDirectory,.managerList) h2{color:#91ecdb;font-size:21px;margin:0 0 12px}
+.teamPerson{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .teamPerson{padding:14px 0;border-bottom:1px solid #354560}
 .teamPerson b{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,#9685f0,#5056bf);color:white}
 .teamPerson strong{flex:1;min-width:0;font-size:15px}
-.teamPerson small,.roleLibrary article small{color:#96ebdb}
-#connected-area .teamPerson button,#connected-area .roleLibrary header button{width:auto;margin:0;padding:9px;font-size:14px}
-#connected-area .teamPerson button,#connected-area [data-delete-role]{color:#ffb7bd}
-.roleLibrary header{flex-wrap:wrap}
-.roleLibrary article,.roleHint{background:#101d31;border:1px solid #394d69;border-radius:17px;padding:16px;margin-top:12px}
-.roleLibrary article h3,.roleHint strong{color:#dbceff;margin:0 0 6px}
-.roleLibrary summary{padding:15px 3px;cursor:pointer;font-weight:700;color:#d6ccff;border-top:1px solid #354560}
-#connected-area .roleLibrary .managerFields label:has(input:checked){background:#173737;border-radius:10px;color:#99eedb}
-#connected-area .roleLibrary .managerFields label{padding:10px 6px}
-#connected-area .roleActions button{flex:1;min-width:0;margin:0;padding-inline:5px}
-#connected-area [data-back-roles]{margin:0 0 16px}
-#connected-area .roleLibrary article{padding:16px;background:linear-gradient(130deg,#1d304b,#111e33);border:1px solid #3c5371;margin:16px 0 0;border-radius:17px}
-#connected-area .roleLibrary article h3{margin:0 0 8px;font-size:19px;color:#f6f7ff}
-#connected-area .roleLibrary article small{display:block;color:#9cebd9;line-height:1.55}
-#connected-area .roleLibrary article p{margin:12px 0 16px;color:#d4def2;line-height:1.5}
-#connected-area .roleLibrary header+p{margin:12px 0 16px;color:#bdcce1;line-height:1.5}
-#connected-area .roleLibrary article form{margin-top:12px}
-#connected-area .roleLibrary fieldset details{padding:0;margin:0;border:0}
-#connected-area .roleLibrary fieldset summary{font-size:15px;line-height:1.45}
+.teamPerson small{color:#96ebdb}
 #connected-area .teamDirectory h3{margin-top:20px}
 
 #connected-area .teamDirectory .teamMember{padding:0;margin:0;border:0}
@@ -2483,3 +2465,13 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 .teamMember summary:after{content:'⌄';grid-column:3;grid-row:1/3;color:#ccc3ff;font-size:20px}
 .teamMember[open] summary:after{transform:rotate(180deg)}
 #connected-area .teamMember [data-remove]{color:#ffb7bd;margin-bottom:12px}
+
+#connected-area .permissionCard>summary{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.permissionCard>summary small{flex:none;color:#cabfff;background:#363255;border-radius:20px;padding:6px 12px}
+.permissionCard fieldset{margin:16px 0;padding:0;border:0;min-width:0}
+.permissionCard legend{font-weight:750;color:#c6bbff;margin-bottom:8px}
+#connected-area .permissionCard label{display:flex;align-items:center;gap:12px;padding:12px;margin:5px 0;background:#0d192b;border:1px solid #31425e;border-radius:13px;font-size:16px;color:#eef3ff;cursor:pointer}
+#connected-area .permissionCard label:has(:checked){background:#123335;border-color:#33726d;color:#99efdf}
+#connected-area .permissionCard input{appearance:auto;width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:#89e5cf}
+.permissionCard label small{display:block;color:#b8c5d9;line-height:1.35;font-size:13px;font-weight:450;margin-top:3px}
+#connected-area .permissionCard .saveState{position:sticky;top:76px;background:#15253a;color:#a6eede;padding:8px 0;font-size:14px;z-index:1}
