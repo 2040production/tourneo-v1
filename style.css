@@ -2482,3 +2482,7 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 .managerToggle small{display:block;color:#becce4;font-size:14px;font-weight:450;margin-top:3px}
 #connected-area .teamMember [data-grant-link][hidden]{display:none}
 #connected-area .permissionCard{scroll-margin-top:94px}
+
+#addP .unitHint{grid-column:1/-1;border-left:3px solid #9487ff;padding:9px 12px;background:#9387ff14;border-radius:4px 10px 10px 4px;font-size:14px;line-height:1.5}
+#addP [hidden],.web-cart .qty-tools[hidden]{display:none}
+#addP input[readonly]{opacity:.85}
