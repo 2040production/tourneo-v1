@@ -1659,3 +1659,22 @@ body:has(.entryHome) .auth64{max-width:560px;margin:24px auto}
 .driverInventory tr td:nth-child(2){font-weight:700;color:#89edd9}
 .driverInventory tbody tr:last-child>*{border-bottom:0}
 @media(max-width:365px){.driverInventory table{font-size:13px}.driverInventory tr>:not(:first-child){padding-left:7px}.driverInventory thead th{font-size:11px}}
+
+.sellerHome{max-width:680px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sellerHome :is(h2,h3,p,.panel,button){margin:0}
+.sellerHome header,.sellerHome .homeTotal div,.sellerHome .homeRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sellerHome header button{width:auto;font-size:13px}
+.sellerHome small{display:block;color:#b9c9e3;font-size:13px;line-height:1.45}
+.sellerHome .panel{padding:14px 16px}
+.sellerHome .homeTotal{background:linear-gradient(115deg,#353476,#182c4e);border-color:#5858a9;color:#fff}
+.sellerHome .homeTotal small{color:#a6f5dd;background:#152947;border-radius:20px;padding:4px 10px;text-align:center}
+.sellerHome .homeTotal strong{display:block;font-size:clamp(27px,8vw,40px);margin:5px 0;letter-spacing:-.03em}
+.sellerHome .homeTotal span{color:#d5dcfc;font-size:14px}
+.sellerHome .homeRow{padding:8px 0;font-size:15px}
+.sellerHome .homeRow+.homeRow{border-top:1px solid #33455d}
+.sellerHome .homeRow b{text-align:right}
+.sellerHome .payBar{display:flex;height:7px;border-radius:12px;overflow:hidden;margin:10px 0 4px}
+.sellerHome .payBar i,.sellerHome .payBar~.homeRow span:before{background:#96a1ff}
+.sellerHome .payBar~.homeRow span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.sellerHome .payBar i:nth-child(2),.sellerHome .payBar+.homeRow+.homeRow span:before{background:#65dec7}
+.sellerHome .payBar i:last-child,.sellerHome .payBar~.homeRow:last-child span:before{background:#ffbf78}
