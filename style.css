@@ -2362,7 +2362,7 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 .deliveryInbox.settleDelivery{width:min(420px,96vw);max-height:90dvh;overflow:auto;padding:18px}
 .deliveryInbox.settleDelivery form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .deliveryInbox.settleDelivery :is(h2,p,button){margin:0}
-.deliveryInbox.settleDelivery b{font-size:26px;color:#99efd4}
+.deliveryInbox.settleDelivery label{display:grid;gap:6px;margin-top:8px;color:#c3d1e6}
+.deliveryInbox.settleDelivery input{width:100%;min-width:0;padding:12px 14px;font-size:26px;font-weight:700;color:#99efd4;font-variant-numeric:tabular-nums}
 .deliveryInbox.settleDelivery button{width:100%;min-height:46px;font-size:15px;line-height:1.35}
 .deliveryInbox.settleDelivery small{color:#c3d1e6;line-height:1.45}
-.deliveryInbox.settleDelivery button[value=review]{border-color:#b99c6b;color:#ffdb9c}
