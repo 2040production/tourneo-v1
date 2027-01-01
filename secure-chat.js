@@ -1,4 +1,4 @@
-import {actor,rpc} from './supabase-client.js?v=dec6e7c758bf63b0';
+import {actor,rpc} from './supabase-client.js?v=bbd0e29b651a46e0';
 
 const prefix='Message chiffré · ';
 const utf8=new TextEncoder();
@@ -41,6 +41,46 @@ async function identity(lib,id){
 }
 const nonce=m=>m.body?.startsWith(prefix)?m.body.slice(prefix.length):'';
 const registry=new WeakMap();
+export function personalTimer(host,key){
+ const box=document.createElement('details');
+ box.style.cssText='grid-column:1/-1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere';
+ box.innerHTML='<summary style="cursor:pointer;padding:6px 0"></summary><div style="display:flex;flex-wrap:wrap;gap:6px"><select aria-label="Suppression de mes prochains messages" style="font-size:16px;width:auto;max-width:100%;padding:6px"><option value="0">Désactivée</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="60">1 heure</option><option value="1440">24 heures</option><option value="10080">7 jours</option><option value="43200">30 jours</option><option value="-1">Personnalisée</option></select><label hidden>Minutes (1 à 43 200) <input aria-label="Minutes" style="width:7em;font-size:16px" type="number" min="1" max="43200" step="1" value="15"></label></div><div>Sur cet appareil, mes prochains envois dans cette discussion seront supprimés pour tous après ce délai, à partir de l’envoi. Les règles habituelles restent applicables si elles sont plus courtes.</div>';
+ const [summary,select,label,input]=box.querySelectorAll('summary,select,label,input');
+ let minutes=0;
+ const name='chat.timer.'+key;
+ try{minutes=Number(localStorage.getItem(name))}catch{}
+ const valid=n=>Number.isInteger(n)&&n>=1&&n<=43200;
+ if(!valid(minutes))minutes=0;
+ select.value=String(minutes);
+ if(!select.value){select.value='-1';input.value=String(minutes)}
+ function update(){
+  const custom=select.value==='-1';
+  label.hidden=input.disabled=!custom;
+  label.style.display=custom?'block':'none';
+  input.required=custom;
+  minutes=custom?input.valueAsNumber:Number(select.value);
+  const ok=!custom||valid(minutes);
+  summary.textContent='Mes messages · '+(!ok?'Délai invalide':minutes?'Suppression après '+(custom?minutes+' min':select.selectedOptions[0].textContent):'Minuteur désactivé');
+  if(ok)try{localStorage.setItem(name,String(minutes))}catch{}
+ }
+ select.onchange=input.oninput=update;
+ update();host.prepend(box);
+ return ()=>{if(minutes!==0&&!valid(minutes)||select.value==='-1'&&!valid(minutes))throw Error('Délai invalide');return minutes};
+}
+export function markExpiry(node,at){
+ const deadline=Date.parse(at);
+ if(!Number.isFinite(deadline))return;
+ const note=document.createElement('small');
+ note.style.display='block';
+ note.textContent='Suppression le '+new Date(deadline).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'medium'});
+ node.append(note);
+ function check(){
+  const left=deadline-Date.now();
+  if(left<=0)node.remove();
+  else if(node.isConnected)setTimeout(check,Math.min(left,60000));
+ }
+ setTimeout(check,0);
+}
 export function protectedRoom(form,args){
  if(registry.has(form))return registry.get(form);
  const box=document.createElement('aside');
@@ -61,16 +101,22 @@ export function protectedRoom(form,args){
  box.after(panel);
  const label=panel.firstElementChild,settings=panel.querySelector('details'),select=panel.querySelector('select'),apply=panel.querySelector('button'),feedback=panel.querySelector('small');
  for(const [key,name] of limits)select.add(new Option(name,String(key)));
+ let timer;
  function policy(state,pin,pub){
+  if(!timer){
+   const host=document.createElement('div');panel.append(host);
+   timer=personalTimer(host,pin);
+  }
   if(!limits.has(state.hours))return;
   panel.hidden=false;
   const personal=state.role==='Client';
+  settings.querySelector('summary').textContent=personal?'Masquage local':'Règle de la boutique';
   settings.hidden=!personal&&!state.canSet;
   if(personal&&!localKey){
    localKey=pin+'.hideHours';
    try{const h=Number(localStorage.getItem(localKey));if(limits.has(h))hideHours=h}catch{}
   }
-  const shop=state.hours?'Suppression après '+limits.get(state.hours):'Conservation sans limite';
+  const shop='Boutique · '+(state.hours?'Suppression après '+limits.get(state.hours):'Sans limite');
   label.textContent=shop+' · Nouveaux messages et fichiers'+(hideHours?state.hours&&hideHours>=state.hours?' · Le délai de la boutique passe en premier.':' · Masqués ici après '+limits.get(hideHours):'');
   if(settings.hidden||saving)return;
   if(!settings.open)select.value=String(personal?hideHours:state.hours);
@@ -95,7 +141,7 @@ export function protectedRoom(form,args){
  }
  async function prepare(){
   if(!crypto.subtle||!indexedDB)throw Error('Navigateur incompatible');
-  const lib=await import('./openpgp.js?v=dec6e7c758bf63b0');
+  const lib=await import('./openpgp.js?v=bbd0e29b651a46e0');
   const id=await hash(JSON.stringify([location.origin,location.pathname,args.p_order,args.p_tour,args.p_token||user,args.p_token?.startsWith('account:')?user:null]));
   return {lib,...await identity(lib,id)};
  }
@@ -176,7 +222,7 @@ export function protectedRoom(form,args){
   }).map(m=>{
    const n=nonce(m),x=plain.get(n);
    if(!n)return {...m,body:(m.author==='TOURNEO'?'[Statut de livraison] ':'[Message non chiffré] ')+m.body};
-   return {...m,...(x&&x.id===m.id?x:{body:'Message chiffré indisponible sur cet appareil.',locked:true})};
+   return {...m,expires_at:deadlines.has(n)?new Date(deadlines.get(n)).toISOString():null,...(x&&x.id===m.id?x:{body:'Message chiffré indisponible sur cet appareil.',locked:true})};
   });
  }
  async function send(body,file={}){
@@ -190,7 +236,7 @@ export function protectedRoom(form,args){
   const n=crypto.randomUUID();
   const message=await lib.createMessage({text:JSON.stringify({room:state.room,nonce:n,author:state.role,body,...file})});
   const encrypted=await lib.encrypt({message,encryptionKeys,signingKeys:key,format:'binary'});
-  await call({pub,nonce:n,devices,packet:base64(encrypted)});
+  await call({pub,nonce:n,devices,ttlMinutes:timer(),packet:base64(encrypted)});
  }
  const room={decode,send,files};
  registry.set(form,room);

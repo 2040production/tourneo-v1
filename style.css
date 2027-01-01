@@ -1872,3 +1872,4 @@ body:has(.entryHome) .auth64{max-width:560px;margin:24px auto}
 #content .driverDay .uxHero progress{display:block;margin-top:8px}
 #content .driverDay .uxHero p:last-child{margin:6px 0 0;padding:5px 8px}
 #content .driverDay .dayStop{margin-top:12px;padding:14px 16px}
+dialog[data-cali-order] form{overflow-y:auto}dialog[data-cali-order] details{flex:none}
