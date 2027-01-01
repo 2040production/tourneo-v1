@@ -2359,3 +2359,10 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 #connected-area .tourOverview .tourCheck button{margin:4px 0 0;width:100%;min-height:44px}
 #connected-area .tourOverview .tourTools{margin:10px 0 0;border:0;border-top:1px solid #394f6e;background:transparent;padding:0}
 #connected-area .tourOverview .tourTools>summary{cursor:pointer;padding:12px 0 4px}
+.deliveryInbox.settleDelivery{width:min(420px,96vw);max-height:90dvh;overflow:auto;padding:18px}
+.deliveryInbox.settleDelivery form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.deliveryInbox.settleDelivery :is(h2,p,button){margin:0}
+.deliveryInbox.settleDelivery b{font-size:26px;color:#99efd4}
+.deliveryInbox.settleDelivery button{width:100%;min-height:46px;font-size:15px;line-height:1.35}
+.deliveryInbox.settleDelivery small{color:#c3d1e6;line-height:1.45}
+.deliveryInbox.settleDelivery button[value=review]{border-color:#b99c6b;color:#ffdb9c}
