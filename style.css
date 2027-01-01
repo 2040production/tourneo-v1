@@ -2388,9 +2388,9 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 #connected-area .driverProfile .driverBalances button+button{background:linear-gradient(130deg,#383465,#232645);border-color:#575387;color:#d4cbff}
 .driverBalances strong{color:#fff;font-size:clamp(17px,5.7cqw,26px);letter-spacing:-.035em}
 .driverBalances small{font-size:12px;color:#d0daeb;font-weight:500}
-.driverTabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:#0a1525;border:1px solid #31425e;padding:4px;border-radius:15px;margin:14px 0}
-#connected-area .driverProfile .driverTabs button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;padding:8px 1px;margin:0;min-width:0;background:transparent;border:1px solid transparent;box-shadow:none;color:#b1c2d9;border-radius:11px}
-#connected-area .driverProfile .driverTabs button[aria-pressed=true]{color:white;background:#393569;border-color:#8175c5}
+.driverTabs{grid-template-columns:repeat(var(--tab-count,4),minmax(0,1fr));gap:3px;background:#0a1525;border:1px solid #31425e;padding:4px;border-radius:15px;margin:14px 0}
+#connected-area .driverTabs button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-size:13px;padding:8px 1px;margin:0;min-width:0;background:transparent;border:1px solid transparent;box-shadow:none;color:#b1c2d9;border-radius:11px}
+#connected-area .driverTabs button[aria-pressed=true]{color:white;background:#393569;border-color:#8175c5}
 .driverTabs .icon{width:19px;height:19px}
 #connected-area .driverProfile [data-pane][hidden],#connected-area .driverProfile [hidden]{display:none!important}
 #connected-area .driverProfile [data-pane] h3{font-size:16px;line-height:1.3;color:#edf4ff;margin:18px 0 9px;letter-spacing:-.02em}
@@ -2421,11 +2421,11 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 @container(max-width:310px){
  #connected-area .driverProfile .driverBalances button{padding:10px 8px;font-size:12px}
  .driverBalances small{font-size:11px}
- #connected-area .driverProfile .driverTabs button{font-size:11px}
+ #connected-area .driverTabs button{font-size:11px}
  .driverStats span{font-size:11px}
 }
 @container(min-width:660px){
- #connected-area .driverProfile .driverTabs button{flex-direction:row;gap:8px;min-height:46px;font-size:15px}
+ #connected-area .driverTabs button{flex-direction:row;gap:8px;min-height:46px;font-size:15px}
  #connected-area .driverProfile .driverBalances button{padding:18px 22px}
  #connected-area .driverProfile form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 }
@@ -2435,4 +2435,13 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 #connected-area .driverProfile .driverStats b{margin-bottom:4px}
 #connected-area .driverProfile [data-pane=cash]:has(.driverLog[open]) .driverLog~:is(h3,.driverRow,.driverQuiet){display:none}
 #connected-area .driverProfile [data-pane]>details:has(>form[data-money])>summary{color:#d8d1ff}
-#connected-area .driverProfile .driverTabs button:focus-visible{outline:2px solid #b2d8ff;outline-offset:1px}
+#connected-area .driverTabs button:focus-visible{outline:2px solid #b2d8ff;outline-offset:1px}
+
+#connected-area .sectionMenu{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box;container-type:inline-size}
+#connected-area .sectionMenu button{width:100%;line-height:1.25;overflow-wrap:anywhere;min-height:56px}
+#connected-area .sectionMenu button:hover{color:white;border-color:#8175c5}
+#connected-area .outlook:has(+.inventory[data-menu-hidden]),#connected-area [data-menu-hidden],#connected-area [data-depots][data-menu-hidden]~.caliCatalog{display:none!important}
+#connected-area .sectionMenu~.panel:not([data-menu-hidden]){grid-column:1/-1}
+@container(max-width:350px){#connected-area .sectionMenu button{font-size:11px}}
+@container(max-width:285px){#connected-area .sectionMenu button{font-size:10px}}
+@container(min-width:650px){#connected-area .sectionMenu button{flex-direction:row;gap:8px;font-size:15px;min-height:46px}}
