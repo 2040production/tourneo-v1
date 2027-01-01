@@ -1765,3 +1765,110 @@ body:has(.entryHome) .auth64{max-width:560px;margin:24px auto}
 .ownerLinks button.secondary{font-size:14px;padding:8px}
 .ownerBrand~#connected-area .enroll83{padding:14px}
 }
+
+/* Accueils TOURNEO : paysage commun et couleurs par métier */
+#content :is(.v1-home,.sellerHome,.driverDay,.buyerIntro,.managerHome,.welcomeAccess){
+ --horizon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 185' preserveAspectRatio='none'%3E%3Ccircle cx='382' cy='106' r='52' fill='%23ffcf95'/%3E%3Cpath fill='%23ed94b4' d='M0 166Q120 123 217 145T405 104L480 69V185H0Z'/%3E%3Cpath fill='%238664de' d='M0 137 Q90 106 208 149T393 133L480 90V185H0Z'/%3E%3Cpath fill='%23503cb1' d='M0 134Q75 118 188 158T380 150Q430 120 480 130V185H0Z'/%3E%3Cpath fill='%23242457' d='M0 155Q125 188 255 170T480 152V185H0Z'/%3E%3C/svg%3E");
+ --sky:linear-gradient(112deg,#302978 5%,#41328b99 55%,transparent 84%),var(--horizon) right bottom / min(100%,560px) 100% no-repeat,linear-gradient(110deg,#39369a 25%,#8154cd 72%,#ee9bb7);
+ --sea:linear-gradient(115deg,#18374b,#10323d);
+ --mint:#95f4dd;
+ font-variant-numeric:tabular-nums;
+}
+#content :is(.v1-home>.panel,.sellerHome>.panel,.managerHome,.welcomeAccess,.driverDay .dayStop){
+ background:#132339;border-color:#304562;border-radius:19px;min-width:0;
+}
+#content :is(.v1-home,.managerHome,.sellerHome,.welcomeAccess,.driverDay,.buyerIntro) button:focus-visible{
+ outline:3px solid #afffea;outline-offset:2px
+}
+#content :is(.sellerHome,.driverDay,.buyerIntro,.v1-home,.managerHome,.welcomeAccess) :is(h2,h3){overflow-wrap:anywhere;letter-spacing:-.025em}
+#content :is(.sellerHome,.v1-home,.managerHome,.welcomeAccess) :is(h3,.panel>h2,summary),
+#content .driverDay .dayStop small,#content .sellerHome header small{color:var(--mint)}
+#content .sellerHome header small,#content .driverDay .driverBrand{font-weight:750;letter-spacing:.075em}
+#content :is(.sellerHome>.homeTotal,.v1-home .work-head,.managerHome>h2,.welcomeAccess>h2,.v1-home>.independent>h2){
+ background:var(--sky);border:0;border-radius:19px;color:white;overflow-wrap:anywhere;
+}
+#content :is(.welcomeAccess>h2,.managerHome>h2,.v1-home>.independent>h2,.v1-home .work-head){
+ margin:0;padding:18px 18px 32px;min-height:105px;font-size:clamp(21px,3vw,29px);line-height:1.22;
+}
+#content :is(.welcomeAccess>h2,.managerHome>h2,.v1-home>.independent>h2){padding-right:22%}
+#content :is(.v1-home .work-head,.sellerHome header) button.secondary{
+ border:1px solid #ffffff50;background:#211e57;color:white;min-height:44px;border-radius:13px;font-size:13px;padding:8px 11px
+}
+#content .v1-home .work-head h2{color:white;font-size:clamp(23px,3vw,30px)}
+#content .v1-home .work-head{align-items:flex-start;margin-bottom:12px}
+#content .v1-home:has(>.independent) .work-head{background:var(--sea);min-height:0;padding:13px;align-items:center}
+#content .v1-home>.independent>p{margin:12px 0}
+#content .v1-home .v1-work .work-tile{background:#1b304a;border:1px solid #354d6b;color:#eff4ff;border-radius:14px}
+#content .v1-home .work-tile strong{color:#99dbff}
+#content .v1-home .summary89 .work-tile.has-items{background:#332f4b;border-color:#614660}
+#content .v1-home .summary89 .work-tile.has-items strong{color:#ffc49c;font-size:20px}
+#content .v1-home .live .work-tile.has-items,#content .v1-home .v1-outcome,#content .driverDay .dayStop{
+ background:var(--sea);border:1px solid #2e5963;border-radius:17px
+}
+#content .v1-home .live .work-tile.has-items strong,#content .v1-home .v1-outcome>strong:not(.negative){color:var(--mint)}
+#content .v1-home .v1-outcome>.negative{color:#ffacb9}
+#content .v1-home #report .metric{background:#192c46;border-color:#324766;border-radius:15px}
+#content .v1-home #report .metric:nth-child(even){background:#242b49}
+#content .v1-home .work-links button,#content .welcomeAccess>button.secondary,#content .sellerHome button.secondary[data-jump]{
+ background:#292952;border:1px solid #53518a;color:#ebe7ff;border-radius:14px
+}
+#content :is(.v1-home [data-all-orders],.sellerHome>button[data-jump]:not(.secondary),.driverDay>button.routeTile,.welcomeAccess>[data-business-access]){
+ background:linear-gradient(110deg,#7051d6,#494dbd);color:white;min-height:48px;border:1px solid #9182ed;border-radius:15px
+}
+#content .managerHome>[data-scope]{
+ text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:60px;border-radius:15px;
+ background:#1b304a;border:1px solid #365372;color:#e3efff;padding:12px 15px;line-height:1.35
+}
+#content .managerHome>:is([data-scope=dashboard],[data-scope=orders],[data-scope=tours],[data-scope=sales]){
+ background:#302e60;border-color:#5a5590;color:#e4ddff
+}
+#content .managerHome>:is([data-scope=cash],[data-scope=margin],[data-scope=revenue],[data-scope=seller_close]){background:var(--sea);color:var(--mint);border-color:#33636a}
+#content .managerHome>[data-scope=delete]{color:#ffbfbd;border-color:#774655;background:#36283d}
+#content .managerHome:not(:has([data-home])){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr))}
+#content .managerHome:not(:has([data-home]))>:not([data-scope]){grid-column:1/-1}
+#content .managerHome>[role=status]>article{padding:14px;margin-top:10px;border:1px solid #344d68;background:#192e46;border-radius:15px}
+#content .managerHome article>strong{color:var(--mint)}
+#content .sellerHome>.homeTotal{padding:18px 18px 36px}
+#content .sellerHome .homeTotal div{flex-wrap:wrap;font-weight:650}
+#content .sellerHome .homeTotal span{color:white}
+#content .sellerHome .homeTotal small{color:var(--mint);background:#173449}
+#content .sellerHome .homeRow{gap:10px}
+#content .sellerHome .homeRow b{color:#c3dfff}
+#content .sellerHome .panel:has(.payBar){background:var(--sea);border-color:#305661}
+#content :is(.driverDay,.buyerIntro) .uxHero{
+ background:linear-gradient(110deg,#292876 5%,#362c80bb 54%,#28236833),var(--horizon) right bottom / min(100%,520px) 145px no-repeat,linear-gradient(135deg,#3b3899,#9855bb);
+ padding:18px 16px 24px;border-radius:20px;border:0;color:white
+}
+#content :is(.driverDay,.buyerIntro) .uxHero :is(h3,p,small){color:white}
+#content .driverDay .dayStats{background:#171e50db;border-radius:15px;padding:12px;gap:8px}
+#content .driverDay .dayStats span{min-width:0;color:#f3f5ff}
+#content .driverDay .dayStats span:nth-child(2) strong{color:var(--mint)}
+#content .driverDay .dayStats span:last-child strong{color:#ffd39e}
+#content .driverDay .uxHero progress{background:#171e50}
+#content .driverDay .uxHero p:last-child{background:#242055df;color:white;border-radius:10px;padding:7px 10px}
+#content .buyerIntro .uxSteps{background:#231f55e8;border-radius:14px;padding:12px 8px}
+#content .buyerIntro .uxSteps .lit{color:var(--mint)}
+#content .buyerIntro>p{color:var(--mint);font-weight:650}
+@media(max-width:520px){
+ #content .managerHome:not(:has([data-home])){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #content .managerHome>[data-scope]{padding:10px;font-size:14px}
+ #content .v1-home .work-head{padding:15px 12px 30px}
+ #content .driverDay .dayStats{padding:10px 7px;gap:4px}
+ #content .driverDay .dayStats span{font-size:clamp(11px,3vw,14px)}
+}
+@media(max-width:355px){
+ #content .managerHome:not(:has([data-home])){grid-template-columns:1fr}
+ #content .driverDay .dayStats{flex-wrap:wrap}
+ #content .driverDay .dayStats span{flex-basis:76px}
+}
+@media(hover:hover){
+ #content :is(.managerHome>[data-scope],.v1-home .work-tile,.v1-home .work-links button,.sellerHome [data-jump]):enabled:hover{border-color:#aaa4ff;filter:brightness(1.13)}
+}
+
+
+#content .v1-home .work-head{background-position:center,right 30% bottom,center;background-size:cover,min(100%,480px) 82px,cover}
+#content .driverDay .uxHero{padding:14px 16px}
+#content .driverDay .dayStats{margin:10px 0 0;padding-block:8px}
+#content .driverDay .uxHero progress{display:block;margin-top:8px}
+#content .driverDay .uxHero p:last-child{margin:6px 0 0;padding:5px 8px}
+#content .driverDay .dayStop{margin-top:12px;padding:14px 16px}
