@@ -2203,3 +2203,107 @@ details[open]>.productTitle:after{transform:rotate(180deg)}
 .deliveryInbox .driverAlerts p{font-size:14px;line-height:1.45;margin:7px 0}
 .deliveryInbox .driverAlerts button{width:100%;margin:4px 0;min-height:44px}
 .deliveryInbox .driverAlerts p:empty{display:none}
+
+#connected-area .tourCard{overflow-wrap:anywhere;line-height:1.45}
+.tourCard :is(.tourTop,.tourCount,.tourStop>div:first-child,.tourDriver){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tourCard .tourTop>b{font-size:19px;line-height:1.2}
+.tourCard .tourTop span,.tourCard .tourStop span{font-size:12px;font-weight:700;flex:none}
+.tourCard .tourTop span{padding:5px 9px;border-radius:20px;background:#423724;color:#ffda8b}
+.tourCard .tourTop [data-tone=live]{background:#203e6b;color:#b9daff}
+.tourCard .tourTop [data-tone=done]{background:#103f3b;color:#8ef3cd}
+#connected-area .tourCard small{display:block;color:inherit;opacity:.78;font-size:13px;margin:4px 0}
+.tourCard .tourDriver{justify-content:flex-start;font-size:14px;margin:8px 0 16px}
+.tourCard .tourCount,.tourCard .tourPaid{font-size:14px}
+.tourCard progress{display:block;appearance:none;width:100%;height:7px;border:0;border-radius:9px;overflow:hidden;background:#8299bc40;margin:6px 0 14px}
+.tourCard progress::-webkit-progress-bar{background:transparent}
+.tourCard progress::-webkit-progress-value{background:#45d5ad}
+.tourCard progress::-moz-progress-bar{background:#45d5ad}
+.tourCard .tourStop{border-radius:12px;background:#819bc217;padding:11px 12px;font-size:14px;margin:8px 0}
+.tourCard .tourStop b{font-size:16px}
+#connected-area .tourActions{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:12px}
+#connected-area .tourActions button{width:100%;min-width:0;margin:0;padding:9px 4px;min-height:44px;font-size:14px}
+#connected-area .tourCard>.tourTools{border:0;border-top:1px solid #8794ad40;border-radius:0;background:none;padding:0;margin:12px 0 0}
+#connected-area .tourCard>.tourTools>summary{padding:12px 0 4px;font-size:14px;cursor:pointer}
+#connected-area .tourCard>.tourTools>summary::after{content:"＋";float:right}
+#connected-area .tourCard>.tourTools[open]>summary::after{content:"−"}
+
+/* Couleurs communes aux états de commande, avec libellés lisibles sans couleur. */
+[data-phase]{--phase:#b6c8df}
+[data-phase=approval],[data-phase=waiting]{--phase:#ffd28a}
+[data-phase=ready]{--phase:#c5b4ff}
+[data-phase=assigned]{--phase:#97c3ff}
+[data-phase=in_delivery]{--phase:#73def3}
+[data-phase=handoff]{--phase:#e1aeff}
+[data-phase=held]{--phase:#ffc1a0}
+[data-phase=delivered]{--phase:#78e6ba}
+[data-phase=cancelled]{--phase:#ffa8b3}
+#connected-area :is(article,.dayStop,.planStop,.tourStop,section.panel,details[data-chat],button[data-stop])[data-phase],
+.customer-progress [data-stage][data-phase]{
+ background:linear-gradient(112deg,color-mix(in srgb,var(--phase) 8%,transparent),transparent 82%),var(--panel2,#101c2e);
+ border:1px solid color-mix(in srgb,var(--phase) 27%,#24334a);
+ border-inline-start:3px solid color-mix(in srgb,var(--phase) 80%,#24334a);
+ overflow-wrap:anywhere;scroll-margin-block:82px calc(var(--dock-safe,86px) + 10px)
+}
+body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
+ display:inline-flex;align-items:center;gap:7px;max-width:100%;flex:0 1 auto;
+ border:1px solid color-mix(in srgb,var(--phase) 23%,#132038);
+ background:color-mix(in srgb,var(--phase) 11%,#101b2c);color:var(--phase);
+ border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700;line-height:1.35;vertical-align:middle;overflow-wrap:anywhere
+}
+.phaseBadge::before,.order-shortcuts [data-phase]:not([data-phase=""])::before{
+ content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--phase);flex:none
+}
+.order-shortcuts [data-phase]:not([data-phase=""])::before{margin-right:6px;vertical-align:2px}
+#connected-area .order-shortcuts button[data-phase]:not([data-phase=""])[aria-pressed=true],
+#connected-area button.work-tile.has-items[data-phase]:not([data-phase=""]){
+ background:color-mix(in srgb,var(--phase) 11%,#101c30);border-color:color-mix(in srgb,var(--phase) 48%,#24334a);color:var(--phase)
+}
+#connected-area button.work-tile.has-items[data-phase] strong{color:var(--phase)}
+#connected-area .tourStop>div:first-child,.orderMeta{flex-wrap:wrap}
+#connected-area details.orderPeek{margin:8px 0 0;padding:0;border:none;border-top:1px solid #9db5d32b;background:transparent;border-radius:0}
+#connected-area details.orderPeek>summary{cursor:pointer;min-height:44px;padding:12px 0 8px;font-size:14px;font-weight:700;color:#c4d9ff}
+#connected-area .orderPeek>div:not([role]),#connected-area .orderPeek>[role]>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;padding:9px 0;border-bottom:1px solid #9db5d322}
+#connected-area .orderPeek>div span{flex:1 1 98px}
+#connected-area .orderPeek>div b{font-size:13px;color:#c1cee4}
+#connected-area .orderPeek small{display:block;color:#b8c9dd;margin-block:6px}
+#connected-area .seeOrder{width:100%;margin-block:8px}
+#connected-area :is(.orderMeta,.orderLines,.orderSum,.tourCount,.work-tile,.dayStats,.orderPeek){font-variant-numeric:tabular-nums}
+#connected-area :is(button,input,select,textarea,summary,a):focus-visible,.deliveryInbox :focus-visible,.deliveryNav :focus-visible{outline:3px solid #98d9ff;outline-offset:2px}
+#connected-area :is(.panel,article,.metric,.core-account),.deliveryInbox .notices button{border-radius:16px}
+.deliveryInbox .notices button.unread{background:#1b3050;border-color:#587db1;border-inline-start:3px solid #99c5ff}
+.deliveryInbox .notices button time{color:#b3c5df;font-size:12px}
+.deliveryInbox .notices button small{line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:540px){
+ #connected-area :is(.tourStop,.planStop,.orderMeta,.dayStop) button{min-height:44px}
+ #connected-area .tourCard .tourTop{flex-wrap:wrap}
+ #connected-area .orderMeta{gap:7px}
+}
+#connected-area .routeSummary h2,#connected-area .routeSpace article[data-order] h3{
+ color:#f1f5ff;letter-spacing:-.025em;font-size:21px;line-height:1.25;margin:8px 0
+}
+#connected-area .routeSpace article[data-order]>a{
+ display:block;color:#b9d6ff;text-underline-offset:4px;padding-block:6px;min-height:40px
+}
+#connected-area .routeSpace .routeMeter progress{
+ appearance:none;display:block;height:7px;overflow:hidden;border:0;border-radius:10px;background:#819ac038
+}
+.routeMeter progress::-webkit-progress-bar{background:transparent}
+.routeMeter progress::-webkit-progress-value{background:#70dcb9}
+.routeMeter progress::-moz-progress-bar{background:#70dcb9}
+#content .routeSpace .panel ul.stopItems{list-style:none;padding:0;margin:10px 0 0}
+.routeSpace .stopItems li,.routeSpace .stopTotal{
+ display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;
+ border-top:1px solid #93afd02e;font-variant-numeric:tabular-nums
+}
+.routeSpace .stopItems li b{font-size:14px;color:#c4d4eb}
+.routeSpace .stopTotal{font-size:14px;color:#c4d4eb;margin-bottom:6px}
+.routeSpace .stopTotal b{color:#f2f6ff;font-size:18px}
+#connected-area .routeSpace [data-order]>details>summary{min-height:44px;padding-block:12px;cursor:pointer}
+#connected-area .routeSpace [data-order]>button[data-step]{margin-top:4px;min-height:48px}
+#connected-area .routeSpace [data-order]>button[data-step=handoff]{background:#86e3c9;color:#092926}
+#connected-area :is(.orderPeek,.tourStop,.planStop,.orderMeta,.orderLines,.stopItems) :is(span,b,strong){min-width:0;overflow-wrap:anywhere}
+#connected-area :is(.orderPeek,.tourCard,.routeSpace,.inboxPanel) summary{touch-action:manipulation}
+#connected-area :is(.work-tile,.metric,.orderSum,.stopTotal,.dayStats) strong{letter-spacing:-.02em}
+@media (prefers-reduced-motion:reduce){
+ #connected-area *, .deliveryNav *, .deliveryInbox *{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important}
+}
