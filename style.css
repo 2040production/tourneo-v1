@@ -2339,3 +2339,23 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
  #connected-area .tourBoard .tourTabs button{font-size:12px}
  #connected-area .tourBoard>.tourCard{padding:10px}
 }
+
+#connected-area .tourBoard .tourCard{padding:0}
+#connected-area .tourCard>.tourOverview{margin:0;padding:0;border:0;background:none;min-width:0}
+#connected-area .tourOverview>summary{display:block;cursor:pointer;list-style:none;padding:14px;min-height:44px;color:#eff4ff;font-size:14px}
+#connected-area .tourOverview>summary::-webkit-details-marker{display:none}
+#connected-area .tourOverview>summary:after{display:none}
+#connected-area .tourOverview>summary small{display:block;margin:4px 0 12px;color:#b6c8df;font-weight:500}
+#connected-area .tourOverview .tourTop [data-tone=check]{background:#423457;color:#e8c5ff}
+#connected-area .tourOverview .tourFooter{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#c5d6ef}
+#connected-area .tourOverview .tourFooter b::after{content:"Détail ⌄";color:#c6bbff}
+#connected-area .tourOverview[open] .tourFooter b::after{content:"Réduire ⌃"}
+#connected-area .tourOverview>summary:has([data-tone=check]) .tourFooter{color:#ebc7ff}
+#connected-area .tourOverview progress{margin:6px 0 9px}
+#connected-area .tourCard .tourOverview[open]{padding:0 12px 12px}
+#connected-area .tourOverview[open]>summary{margin:0 -12px 10px;border-bottom:1px solid #455973}
+#connected-area .tourOverview .tourCheck{background:#302841;border:1px solid #685784;padding:12px;border-radius:12px;line-height:1.45}
+#connected-area .tourOverview .tourCheck p{margin:6px 0;color:#ddd5ef;font-size:14px}
+#connected-area .tourOverview .tourCheck button{margin:4px 0 0;width:100%;min-height:44px}
+#connected-area .tourOverview .tourTools{margin:10px 0 0;border:0;border-top:1px solid #394f6e;background:transparent;padding:0}
+#connected-area .tourOverview .tourTools>summary{cursor:pointer;padding:12px 0 4px}
