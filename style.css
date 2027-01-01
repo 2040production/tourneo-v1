@@ -1695,3 +1695,24 @@ body:has(.entryHome) .auth64{max-width:560px;margin:24px auto}
 .teamStats strong{font-size:clamp(16px,4.7vw,22px);font-variant-numeric:tabular-nums;color:#96ecde}
 .teamStats div:nth-child(n+3) strong{color:#ffd39e}
 @media(min-width:950px){.teamStats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.depots{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:780px;margin:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.depots .panel{margin:0;padding:16px}
+.depots .depHead{background:linear-gradient(130deg,#282857,#172a42);border-color:#495689}
+.depots header,.depLine>div,.depLine>summary,.depMetrics,.depButtons{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.depots header button{width:auto;margin:0}
+.depots small,.depots output{display:block;color:#c0cfe6;line-height:1.55}
+.depots output{white-space:pre-line}
+.depots [role=status]:empty,.depots [role=alert]:empty{display:none}
+.depMetrics,.depButtons{flex-wrap:wrap;justify-content:flex-start;margin:14px 0}
+.depMetrics span{color:#8fe5d4;border:1px solid #477081;background:#132b43;padding:6px 10px;border-radius:12px}
+.depots .depButtons button{margin:0;flex:1 1 auto;width:auto;min-width:0;font-size:14px;padding:10px}
+.depots .depLine{padding:14px 0;border:0;border-bottom:1px solid #31445b;border-radius:0;background:none;margin:0}
+.depots .depLine>summary{padding:5px 0;cursor:pointer}
+.depLine>summary span:before{content:'› ';color:#ababff}
+.depLine[open]>summary span:before{content:'⌄ '}
+.depLine>summary b{color:#88ebd5}
+.depLine>div{padding:8px;font-size:14px}
+.depLine b{display:block}
+.depLine>summary b,.depLine>div b{text-align:right}
+.depots select,.depots input{min-width:0;width:100%;max-width:100%}
