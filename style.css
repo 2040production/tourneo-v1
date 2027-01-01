@@ -2475,3 +2475,10 @@ body .phaseBadge[data-phase],#connected-area .tourCard .tourStop .phaseBadge{
 #connected-area .permissionCard input{appearance:auto;width:22px;height:22px;min-height:0;flex:none;margin:0;accent-color:#89e5cf}
 .permissionCard label small{display:block;color:#b8c5d9;line-height:1.35;font-size:13px;font-weight:450;margin-top:3px}
 #connected-area .permissionCard .saveState{position:sticky;top:76px;background:#15253a;color:#a6eede;padding:8px 0;font-size:14px;z-index:1}
+
+#connected-area .teamMember .managerToggle{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #405776;background:#101e31;border-radius:14px;margin:12px 0;cursor:pointer;font-size:17px}
+#connected-area .managerToggle input{appearance:auto;width:23px;height:23px;min-height:0;flex:none;margin:0;accent-color:#98ebd9}
+#connected-area .teamMember .managerToggle:has(:checked){background:#153633;border-color:#33726d;color:#99efdf}
+.managerToggle small{display:block;color:#becce4;font-size:14px;font-weight:450;margin-top:3px}
+#connected-area .teamMember [data-grant-link][hidden]{display:none}
+#connected-area .permissionCard{scroll-margin-top:94px}
